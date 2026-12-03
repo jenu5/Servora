@@ -1,0 +1,55 @@
+SERVORA V132 auf Vercel mit Turso (libSQL)
+
+1. ZIP auf dem PC entpacken. Im privaten GitHub-Repository jenu5/Servora
+   den gesamten Ordner api, den gesamten Ordner online und vercel.json
+   neben der vorhandenen package.json ablegen. Auf GitHub Änderungen speichern.
+   Auf Vercel die Importseite für main neu laden. Projektname servora,
+   Root Directory ./ wählen. vercel.json enthält die Build-Einstellungen.
+
+2. In Turso die bereits angelegte Datenbank Servora öffnen. Ihre vollständige
+   Database URL kopieren. Für diese Datenbank einen Auth Token mit Schreibrecht
+   erstellen. Bei Ablauf des Tokens in Vercel einen neuen hinterlegen und
+   erneut deployen.
+
+3. Im Vercel-Import unter Environment Variables die drei Variablen ausfüllen.
+   TURSO_DATABASE_URL ist die vollständige URL aus Turso.
+   TURSO_AUTH_TOKEN enthält den geheimen Datenbank-Token.
+   SERVORA_SETUP_KEY ist ein eigener zufälliger Schlüssel mit mindestens
+   32 Zeichen, den du z. B. mit einem Passwortmanager erzeugst und aufbewahrst.
+   Schlüssel nur im vorgesehenen Vercel-Projekt eintragen. Für einen
+   Produktivbetrieb getrennte Datenbank und Zugangswerte verwenden.
+
+4. Deploy ausführen. Die neue HTTPS-Adresse öffnen und /einrichten aufrufen.
+   Einrichtungsschlüssel einfügen, Namen, E-Mail, Benutzername und ein
+   separates Admin-Passwort festlegen. Die Einrichtung legt das V132-Schema
+   mit seinen Vorlagen und dem ersten Administratorkonto in einer leeren
+   Datenbank gemeinsam an. Sie stoppt, wenn fremde Anwendungstabellen
+   vorhanden sind. Unter /login anmelden. Der Schlüssel kann anschliessend
+   aus Vercel entfernt werden. Änderungen an Variablen per Deploy übernehmen.
+
+5. In /access die gewünschten Konten anlegen. Bei Rolle Technik ein Mitglied
+   des Technikerteams zuordnen. Das einmal angezeigte Startpasswort privat
+   an die betreffende Person geben. Mit Testdaten einen Auftrag im Büro
+   erfassen, einem Techniker zuweisen und mit dessen Benutzerkonto prüfen.
+   Zum Prüfen der dauerhaften Speicherung SERVORA schliessen, wieder öffnen
+   und denselben Testauftrag suchen.
+
+Umfang dieser Testbereitstellung
+Webanmeldung mit Passwort, rollenbasierter CRM-Zugriff, gemeinsamer
+Datenbankzugriff und Begrüssungsvideo. Bestehende Live-Kunden, Dokumente
+und Benutzerpasswörter werden hier nicht importiert. Integrationszugänge,
+externe Eingangskanäle, geplante Aufgaben und Backups sind für einen
+späteren Produktivwechsel gesondert einzurichten und zu testen. Die jetzige
+ChatGPT-Site bleibt während des Tests erreichbar.
+
+Die Vercel-Funktion nutzt den Treiber @libsql/client/web über HTTPS. Beim
+Build erzeugt online/build.mjs das CRM-Modul aus den vollständigen V132-
+Quellen. Für einen Upload ohne Original-Buildskript/Hostingmanifest enthält
+online/crm.mjs das geprüfte V132-Modul. Die Datenbankstruktur für neue
+Installationen steht in online/schema.json. Für spätere Schemaänderungen
+sind versionierte Migrationen für bestehende Datenbanken erforderlich.
+
+Lokaler Funktionstest mit Node.js 24 im Projektverzeichnis:
+npm ci --prefix online
+node online/smoke-check.mjs
+Der Test verwendet eine temporäre lokale libSQL-Datenbank.
