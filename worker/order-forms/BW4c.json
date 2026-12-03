@@ -1,0 +1,494 @@
+{
+ "version": "V04_11_2025",
+ "fields": [
+  {
+   "ref": "C7",
+   "label": "Kundennummer",
+   "group": "Rechnungsadresse",
+   "type": "text"
+  },
+  {
+   "ref": "C8",
+   "label": "Firma",
+   "group": "Rechnungsadresse",
+   "type": "text"
+  },
+  {
+   "ref": "C9",
+   "label": "Adresse",
+   "group": "Rechnungsadresse",
+   "type": "text"
+  },
+  {
+   "ref": "C10",
+   "label": "Adresse 2",
+   "group": "Rechnungsadresse",
+   "type": "text"
+  },
+  {
+   "ref": "C11",
+   "label": "PLZ / Ort",
+   "group": "Rechnungsadresse",
+   "type": "text"
+  },
+  {
+   "ref": "C12",
+   "label": "Telefon",
+   "group": "Rechnungsadresse",
+   "type": "text"
+  },
+  {
+   "ref": "C13",
+   "label": "Bearbeiter/in",
+   "group": "Rechnungsadresse",
+   "type": "text"
+  },
+  {
+   "ref": "C14",
+   "label": "Mail Adresse",
+   "group": "Rechnungsadresse",
+   "type": "text"
+  },
+  {
+   "ref": "C15",
+   "label": "Bestellnummer",
+   "group": "Rechnungsadresse",
+   "type": "text"
+  },
+  {
+   "ref": "F7",
+   "label": "Kundennummer",
+   "group": "Lieferung",
+   "type": "text"
+  },
+  {
+   "ref": "F8",
+   "label": "Firma",
+   "group": "Lieferung",
+   "type": "text"
+  },
+  {
+   "ref": "F9",
+   "label": "Adresse",
+   "group": "Lieferung",
+   "type": "text"
+  },
+  {
+   "ref": "F10",
+   "label": "Adresse 2",
+   "group": "Lieferung",
+   "type": "text"
+  },
+  {
+   "ref": "F11",
+   "label": "PLZ / Ort",
+   "group": "Lieferung",
+   "type": "text"
+  },
+  {
+   "ref": "F12",
+   "label": "Bestelldatum",
+   "group": "Lieferung",
+   "type": "date"
+  },
+  {
+   "ref": "F13",
+   "label": "Gewünschtes Abholdatum",
+   "group": "Lieferung",
+   "type": "date"
+  },
+  {
+   "ref": "F15",
+   "label": "Transportunternehmen",
+   "group": "Lieferung",
+   "type": "text"
+  },
+  {
+   "ref": "C19",
+   "label": "Kommission",
+   "group": "Kundenangaben",
+   "type": "text"
+  },
+  {
+   "ref": "F19",
+   "label": "Geschäftsfeld",
+   "group": "Kundenangaben",
+   "type": "select",
+   "options": [
+    "Catering / Office",
+    "Bakery Chain",
+    "Petrol Station / Convenience Store",
+    "Casual Dining / Restaurant",
+    "Quick Service Restaurant"
+   ]
+  },
+  {
+   "ref": "E28",
+   "label": "Anzahl Mühlen",
+   "group": "Grundauswahl",
+   "type": "select",
+   "options": [
+    "1 Mühle",
+    "2 Mühlen"
+   ]
+  },
+  {
+   "ref": "E33",
+   "label": "Auslauf",
+   "group": "Ausstattung",
+   "type": "select",
+   "options": [
+    "Manuell (Standard) inkl. Doppelauslauf",
+    "Manuell (Standard) inkl. Einzelauslauf",
+    "Automatischer Auslauf inkl. Doppelauslauf",
+    "Automatischer Auslauf inkl. Einzelauslauf",
+    "Automatischer Auslauf mit Tassenerkennung inkl. Einzelauslauf"
+   ]
+  },
+  {
+   "ref": "E35",
+   "label": "Satzabwurf",
+   "group": "Ausstattung",
+   "type": "select",
+   "options": [
+    "Nein (Standard)",
+    "Ja"
+   ]
+  },
+  {
+   "ref": "E37",
+   "label": "Bohnenbehälter abschliessbar",
+   "group": "Ausstattung",
+   "type": "select",
+   "options": [
+    "Nein (Standard)",
+    "Ja"
+   ]
+  },
+  {
+   "ref": "E39",
+   "label": "Bohnendetektion",
+   "group": "Ausstattung",
+   "type": "select",
+   "options": [
+    "Nein (Standard)",
+    "Ja"
+   ]
+  },
+  {
+   "ref": "E41",
+   "label": "Kaltmilch",
+   "group": "Ausstattung",
+   "type": "select",
+   "options": [
+    "Nein",
+    "Ja (Standard für 2 Mich)"
+   ]
+  },
+  {
+   "ref": "E43",
+   "label": "Maschinen-Front abschliessbar",
+   "group": "Ausstattung",
+   "type": "select",
+   "options": [
+    "Nein (Standard)",
+    "Ja"
+   ]
+  },
+  {
+   "ref": "E45",
+   "label": "Abwasser-Füllstandsüberwachung",
+   "group": "Ausstattung",
+   "type": "select",
+   "options": [
+    "Nein (Standard)",
+    "Ja"
+   ]
+  },
+  {
+   "ref": "E47",
+   "label": "Füsse",
+   "group": "Ausstattung",
+   "type": "select",
+   "options": [
+    "Niedrig 57 mm (Standard)",
+    "Hoch 87 mm"
+   ]
+  },
+  {
+   "ref": "E52",
+   "label": "Kühlschrank",
+   "group": "Kühlschrank",
+   "type": "select",
+   "options": [
+    "4 Liter (1 Milch)",
+    "9 Liter (2 Milch)",
+    "Nein (Untertisch)"
+   ]
+  },
+  {
+   "ref": "E54",
+   "label": "Anzahl Milch",
+   "group": "Kühlschrank",
+   "type": "select",
+   "options": [
+    "1 Milch",
+    "2 Milch"
+   ]
+  },
+  {
+   "ref": "E56",
+   "label": "Ansaugschlauch",
+   "group": "Kühlschrank",
+   "type": "select",
+   "options": [
+    "Kurz 1200 mm",
+    "Lang 2200 mm"
+   ]
+  },
+  {
+   "ref": "E58",
+   "label": "TwinTower",
+   "group": "Kühlschrank",
+   "type": "select",
+   "options": [
+    "Nein",
+    "Ja"
+   ]
+  },
+  {
+   "ref": "E63",
+   "label": "Pulvermodul",
+   "group": "Module",
+   "type": "select",
+   "options": [
+    "Nein",
+    "Ja, ohne abschliessbarem Pulverbehälter",
+    "Ja, mit abschliessbarem Pulverbehälter"
+   ]
+  },
+  {
+   "ref": "E65",
+   "label": "Flavourmodul",
+   "group": "Module",
+   "type": "select",
+   "options": [
+    "Nein",
+    "Ja"
+   ]
+  },
+  {
+   "ref": "E70",
+   "label": "Interface",
+   "group": "Optionen",
+   "type": "select",
+   "options": [
+    "Kein Interface",
+    "Interface KMIP",
+    "Interface MDB-T",
+    "Interface KBOX P120",
+    "Zahlungsanbindungs Set ohne Interface (RS232)"
+   ]
+  },
+  {
+   "ref": "E72",
+   "label": "ThermoplanConnect",
+   "group": "Optionen",
+   "type": "select",
+   "options": [
+    "Nein",
+    "THP Connect (LAN)",
+    "THP Connect (WLAN)"
+   ]
+  },
+  {
+   "ref": "E74",
+   "label": "Sockel (Fussabdeckung)",
+   "group": "Optionen",
+   "type": "select",
+   "options": [
+    "Nein (Standard)",
+    "Ja (Nur CTM & CTM RS mit Standard Füssen)"
+   ]
+  },
+  {
+   "ref": "E76",
+   "label": "Farbe",
+   "group": "Optionen",
+   "type": "select",
+   "options": [
+    "Alunox (Standard)",
+    "Spezialfarbe (RAL Nr. angeben)"
+   ]
+  },
+  {
+   "ref": "H76",
+   "label": "RAL-Nummer",
+   "group": "Optionen",
+   "type": "text",
+   "whenColor": "E76"
+  },
+  {
+   "ref": "E83",
+   "label": "Anzahl Mühlen",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "options": [
+    "1 Mühle",
+    "2 Mühlen"
+   ]
+  },
+  {
+   "ref": "E85",
+   "label": "Auslauf",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "options": [
+    "Manuell (Standard) inkl. Doppelauslauf",
+    "Manuell (Standard) inkl. Einzelauslauf",
+    "Automatischer Auslauf inkl. Doppelauslauf",
+    "Automatischer Auslauf inkl. Einzelauslauf",
+    "Automatischer Auslauf mit Tassenerkennung inkl. Einzelauslauf"
+   ]
+  },
+  {
+   "ref": "E87",
+   "label": "Satzabwurf",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "options": [
+    "Nein (Standard)",
+    "Ja"
+   ]
+  },
+  {
+   "ref": "E89",
+   "label": "Bohnenbehälter abschliessbar",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "options": [
+    "Nein (Standard)",
+    "Ja"
+   ]
+  },
+  {
+   "ref": "E91",
+   "label": "Bohnendetektion",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "options": [
+    "Nein (Standard)",
+    "Ja"
+   ]
+  },
+  {
+   "ref": "E93",
+   "label": "Kaltmilch",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "options": [
+    "Nein",
+    "Ja (Standard für 2 Mich)"
+   ]
+  },
+  {
+   "ref": "E95",
+   "label": "Maschinen-Front abschliessbar",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "options": [
+    "Nein (Standard)",
+    "Ja"
+   ]
+  },
+  {
+   "ref": "E97",
+   "label": "Abwasser-Füllstandsüberwachung",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "options": [
+    "Nein (Standard)",
+    "Ja"
+   ]
+  },
+  {
+   "ref": "E99",
+   "label": "Füsse",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "options": [
+    "Niedrig 57 mm (Standard)",
+    "Hoch 87 mm"
+   ]
+  },
+  {
+   "ref": "E101",
+   "label": "Interface",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "options": [
+    "Kein Interface",
+    "Interface KMIP",
+    "Interface MDB-T",
+    "Interface KBOX P120",
+    "Zahlungsanbindungs Set ohne Interface (RS232)"
+   ]
+  },
+  {
+   "ref": "E103",
+   "label": "ThermoplanConnect",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "options": [
+    "Nein",
+    "THP Connect (LAN)",
+    "THP Connect (WLAN)"
+   ]
+  },
+  {
+   "ref": "E105",
+   "label": "Sockel (Fussabdeckung)",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "options": [
+    "Nein (Standard)",
+    "Ja (Nur CTM & CTM RS mit Standard Füssen)"
+   ]
+  },
+  {
+   "ref": "E107",
+   "label": "Farbe",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "options": [
+    "Alunox (Standard)",
+    "Spezialfarbe (RAL Nr. angeben)"
+   ]
+  },
+  {
+   "ref": "H107",
+   "label": "RAL-Nummer",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "text",
+   "whenColor": "E107"
+  },
+  {
+   "ref": "F112",
+   "label": "Bestellmenge",
+   "group": "Mengen und Bemerkungen",
+   "type": "quantity"
+  },
+  {
+   "ref": "F116",
+   "label": "Tassenwärmer (127.874) · Anzahl",
+   "group": "Mengen und Bemerkungen",
+   "type": "count"
+  },
+  {
+   "ref": "C119",
+   "label": "Bemerkung",
+   "group": "Mengen und Bemerkungen",
+   "type": "textarea"
+  }
+ ]
+}

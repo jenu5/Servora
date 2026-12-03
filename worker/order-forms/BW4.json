@@ -1,0 +1,965 @@
+{
+ "version": "V03_11_2026",
+ "fields": [
+  {
+   "ref": "C7",
+   "label": "Kundennummer",
+   "group": "Rechnungsadresse",
+   "type": "text"
+  },
+  {
+   "ref": "C8",
+   "label": "Firma",
+   "group": "Rechnungsadresse",
+   "type": "text"
+  },
+  {
+   "ref": "C9",
+   "label": "Adresse",
+   "group": "Rechnungsadresse",
+   "type": "text"
+  },
+  {
+   "ref": "C10",
+   "label": "Adresse 2",
+   "group": "Rechnungsadresse",
+   "type": "text"
+  },
+  {
+   "ref": "C11",
+   "label": "PLZ / Ort",
+   "group": "Rechnungsadresse",
+   "type": "text"
+  },
+  {
+   "ref": "C12",
+   "label": "Telefon",
+   "group": "Rechnungsadresse",
+   "type": "text"
+  },
+  {
+   "ref": "C13",
+   "label": "Bearbeiter/in",
+   "group": "Rechnungsadresse",
+   "type": "text"
+  },
+  {
+   "ref": "C14",
+   "label": "Mail Adresse",
+   "group": "Rechnungsadresse",
+   "type": "text"
+  },
+  {
+   "ref": "C15",
+   "label": "Bestellnummer",
+   "group": "Rechnungsadresse",
+   "type": "text"
+  },
+  {
+   "ref": "F7",
+   "label": "Kundennummer",
+   "group": "Lieferung",
+   "type": "text"
+  },
+  {
+   "ref": "F8",
+   "label": "Firma",
+   "group": "Lieferung",
+   "type": "text"
+  },
+  {
+   "ref": "F9",
+   "label": "Adresse",
+   "group": "Lieferung",
+   "type": "text"
+  },
+  {
+   "ref": "F10",
+   "label": "Adresse 2",
+   "group": "Lieferung",
+   "type": "text"
+  },
+  {
+   "ref": "F11",
+   "label": "PLZ / Ort",
+   "group": "Lieferung",
+   "type": "text"
+  },
+  {
+   "ref": "F12",
+   "label": "Bestelldatum",
+   "group": "Lieferung",
+   "type": "date"
+  },
+  {
+   "ref": "F13",
+   "label": "Gewünschtes Abholdatum",
+   "group": "Lieferung",
+   "type": "date"
+  },
+  {
+   "ref": "F15",
+   "label": "Transportunternehmen",
+   "group": "Lieferung",
+   "type": "text"
+  },
+  {
+   "ref": "C19",
+   "label": "Kommission",
+   "group": "Kundenangaben",
+   "type": "text"
+  },
+  {
+   "ref": "F19",
+   "label": "Geschäftsfeld",
+   "group": "Kundenangaben",
+   "type": "select",
+   "options": [
+    "Catering / Office",
+    "Bakery Chain",
+    "Petrol Station / Convenience Store",
+    "Casual Dining / Restaurant",
+    "Quick Service Restaurant"
+   ]
+  },
+  {
+   "ref": "E28",
+   "label": "Modell",
+   "group": "Grundauswahl",
+   "type": "select",
+   "options": [
+    "CTM",
+    "CT",
+    "CTS",
+    "Competizione"
+   ]
+  },
+  {
+   "ref": "E30",
+   "label": "Anzahl Mühlen",
+   "group": "Grundauswahl",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "1 Mühle",
+     "2 Mühle"
+    ],
+    "CT": [
+     "1 Mühle",
+     "2 Mühle"
+    ],
+    "CTS": [
+     "1 Mühle",
+     "2 Mühle"
+    ],
+    "Competizione": [
+     "1 Mühle",
+     "2 Mühle Standard"
+    ]
+   }
+  },
+  {
+   "ref": "E32",
+   "label": "Mikrosieb",
+   "group": "Grundauswahl",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Standard",
+     "Alternatives Mikrosieb (139.117)"
+    ],
+    "CT": [
+     "Standard",
+     "Alternatives Mikrosieb (139.117)"
+    ],
+    "CTS": [
+     "Standard",
+     "Alternatives Mikrosieb (139.117)"
+    ],
+    "Competizione": [
+     "Standard",
+     "Alternatives Mikrosieb (139.117)"
+    ]
+   }
+  },
+  {
+   "ref": "E34",
+   "label": "Spannung",
+   "group": "Grundauswahl",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "380 - 415 Volt | 16 Ampere | 3 Phase",
+     "220 - 240 Volt | 32 Ampere | 1 Phase",
+     "220 - 240 Volt | 16 Ampere | 1 Phase",
+     "220 - 240 Volt | 13 Ampere | 1 Phase"
+    ],
+    "CT": [
+     "220 - 240 Volt | 16 Ampere | 1 Phase"
+    ],
+    "CTS": [
+     "380 - 415 Volt | 16 Ampere | 3 Phase",
+     "220 - 240 Volt | 32 Ampere | 1 Phase"
+    ],
+    "Competizione": [
+     "380 - 415 Volt | 16 Ampere | 3 Phase",
+     "220 - 240 Volt | 32 Ampere | 1 Phase"
+    ]
+   }
+  },
+  {
+   "ref": "E36",
+   "label": "Auslauf",
+   "group": "Grundauswahl",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Manuell (Standard) inkl. Doppelauslauf",
+     "Manuell (Standard) inkl. Einzelauslauf",
+     "Automatischer Auslauf inkl. Doppelauslauf",
+     "Automatischer Auslauf inkl. Einzelauslauf",
+     "Automatischer Auslauf mit Tassenerkennung inkl. Einzelauslauf"
+    ],
+    "CT": [
+     "Manuell (Standard) inkl. Doppelauslauf",
+     "Manuell (Standard) inkl. Einzelauslauf",
+     "Automatischer Auslauf inkl. Doppelauslauf",
+     "Automatischer Auslauf inkl. Einzelauslauf",
+     "Automatischer Auslauf mit Tassenerkennung inkl. Einzelauslauf"
+    ],
+    "CTS": [
+     "Manuell (Standard) inkl. Doppelauslauf",
+     "Manuell (Standard) inkl. Einzelauslauf",
+     "Automatischer Auslauf inkl. Doppelauslauf",
+     "Automatischer Auslauf inkl. Einzelauslauf"
+    ],
+    "Competizione": [
+     "Manuell (Standard) inkl. Doppelauslauf",
+     "Manuell (Standard) inkl. Einzelauslauf",
+     "Automatischer Auslauf inkl. Doppelauslauf",
+     "Automatischer Auslauf inkl. Einzelauslauf"
+    ]
+   }
+  },
+  {
+   "ref": "E38",
+   "label": "CTM plus",
+   "group": "Grundauswahl",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Nein",
+     "Ja"
+    ],
+    "CT": [
+     "Nein"
+    ],
+    "CTS": [
+     "Nein"
+    ],
+    "Competizione": [
+     "Nein"
+    ]
+   }
+  },
+  {
+   "ref": "E40",
+   "label": "Satzabwurf",
+   "group": "Grundauswahl",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CT": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CTS": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "Competizione": [
+     "Nein (Standard)",
+     "Ja"
+    ]
+   }
+  },
+  {
+   "ref": "E46",
+   "label": "Bohnenbehälter Grösse",
+   "group": "Ausstattung",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Gross",
+     "Mittel",
+     "Klein"
+    ],
+    "CT": [
+     "Gross",
+     "Mittel",
+     "Klein"
+    ],
+    "CTS": [
+     "Gross",
+     "Mittel",
+     "Klein"
+    ],
+    "Competizione": [
+     "Gross",
+     "Mittel",
+     "Klein"
+    ]
+   }
+  },
+  {
+   "ref": "E48",
+   "label": "Bohnenbehälter abschliessbar",
+   "group": "Ausstattung",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CT": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CTS": [],
+    "Competizione": []
+   }
+  },
+  {
+   "ref": "E50",
+   "label": "Bohnendetektion",
+   "group": "Ausstattung",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CT": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CTS": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "Competizione": [
+     "Nein (Standard)",
+     "Ja"
+    ]
+   }
+  },
+  {
+   "ref": "E52",
+   "label": "Maschinen-Front abschliessbar",
+   "group": "Ausstattung",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CT": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CTS": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "Competizione": [
+     "Nein (Standard)",
+     "Ja"
+    ]
+   }
+  },
+  {
+   "ref": "E54",
+   "label": "Farbe",
+   "group": "Ausstattung",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Alunox (Standard)",
+     "Spezial-Farbe (bitte RAL Nr. angeben)"
+    ],
+    "CT": [
+     "Alunox (Standard)",
+     "Spezial-Farbe (bitte RAL Nr. angeben)"
+    ],
+    "CTS": [
+     "Alunox (Standard)",
+     "Spezial-Farbe (bitte RAL Nr. angeben)"
+    ],
+    "Competizione": [
+     "Alunox (Standard)",
+     "Spezial-Farbe (bitte RAL Nr. angeben)"
+    ]
+   }
+  },
+  {
+   "ref": "H54",
+   "label": "RAL-Nummer",
+   "group": "Ausstattung",
+   "type": "text",
+   "whenColor": "E54"
+  },
+  {
+   "ref": "E56",
+   "label": "Abwasser-Füllstandsüberwachung",
+   "group": "Ausstattung",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CT": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CTS": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "Competizione": [
+     "Nein (Standard)",
+     "Ja"
+    ]
+   }
+  },
+  {
+   "ref": "E58",
+   "label": "Ambient Wasser",
+   "group": "Ausstattung",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CT": [],
+    "CTS": [
+     "Ja (Standard)"
+    ],
+    "Competizione": [
+     "Ja (Standard)"
+    ]
+   }
+  },
+  {
+   "ref": "E60",
+   "label": "Füsse",
+   "group": "Ausstattung",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Niedrig 57 mm (Standard)",
+     "Hoch 87 mm"
+    ],
+    "CT": [
+     "Niedrig 57 mm (Standard)",
+     "Hoch 87 mm"
+    ],
+    "CTS": [
+     "Niedrig 57 mm (Standard)",
+     "Hoch 87 mm"
+    ],
+    "Competizione": [
+     "Niedrig 57 mm (Standard)",
+     "Hoch 87 mm"
+    ]
+   }
+  },
+  {
+   "ref": "E65",
+   "label": "Kühlschrank",
+   "group": "Kühlschrank",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     {
+      "value": "Nein (Untertisch)",
+      "unlessPlus": true
+     },
+     "Kühlschrank gross (9 Liter)"
+    ],
+    "CT": [],
+    "CTS": [],
+    "Competizione": []
+   }
+  },
+  {
+   "ref": "E67",
+   "label": "Anzahl Milch",
+   "group": "Kühlschrank",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "1 Milch",
+     {
+      "value": "2 Milch",
+      "unlessPlus": true
+     }
+    ],
+    "CT": [],
+    "CTS": [],
+    "Competizione": []
+   }
+  },
+  {
+   "ref": "E69",
+   "label": "Ansaugschlauch",
+   "group": "Kühlschrank",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     {
+      "value": "Kurz (1.2 Meter)",
+      "unlessPlus": true
+     },
+     {
+      "value": "Lang (2.2 Meter)",
+      "unlessPlus": true
+     },
+     {
+      "value": "MiB ( Milch im Bag )",
+      "unlessPlus": true
+     }
+    ],
+    "CT": [],
+    "CTS": [],
+    "Competizione": []
+   }
+  },
+  {
+   "ref": "E71",
+   "label": "TwinTower",
+   "group": "Kühlschrank",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Nein",
+     {
+      "value": "Ja",
+      "unlessPlus": true,
+      "unlessTwoMilk": true
+     }
+    ],
+    "CT": [],
+    "CTS": [],
+    "Competizione": []
+   }
+  },
+  {
+   "ref": "E76",
+   "label": "Pulvermodul",
+   "group": "Module",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     {
+      "value": "Nein",
+      "unlessPlus": true
+     },
+     {
+      "value": "Ja, ohne abschliessbarem Pulverbehälter",
+      "unlessPlus": true
+     },
+     {
+      "value": "Ja, mit abschliessbarem Pulverbehälter",
+      "unlessPlus": true
+     }
+    ],
+    "CT": [],
+    "CTS": [],
+    "Competizione": []
+   }
+  },
+  {
+   "ref": "E78",
+   "label": "Flavourmodul",
+   "group": "Module",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     {
+      "value": "Nein",
+      "unlessPlus": true
+     },
+     {
+      "value": "Ja",
+      "unlessPlus": true
+     },
+     "mit Flavourmodul UT"
+    ],
+    "CT": [],
+    "CTS": [],
+    "Competizione": []
+   }
+  },
+  {
+   "ref": "E83",
+   "label": "Interface",
+   "group": "Optionen",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Kein Interface",
+     "Interface KMIP",
+     "Interface MDB-T",
+     "Interface KBOX P120",
+     "Zahlungsanbindungs Set ohne Interface (RS232)"
+    ],
+    "CT": [
+     "Kein Interface",
+     "Interface KMIP",
+     "Interface MDB-T",
+     "Interface KBOX P120",
+     "Zahlungsanbindungs Set ohne Interface (RS232)"
+    ],
+    "CTS": [],
+    "Competizione": []
+   }
+  },
+  {
+   "ref": "E85",
+   "label": "ThermoplanConnect",
+   "group": "Optionen",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Nein",
+     "THP Connect (LAN)",
+     "THP Connect (WLAN)"
+    ],
+    "CT": [
+     "Nein",
+     "THP Connect (LAN)",
+     "THP Connect (WLAN)"
+    ],
+    "CTS": [
+     "Nein",
+     "THP Connect (LAN)",
+     "THP Connect (WLAN)"
+    ],
+    "Competizione": [
+     "Nein",
+     "THP Connect (LAN)",
+     "THP Connect (WLAN)"
+    ]
+   }
+  },
+  {
+   "ref": "E87",
+   "label": "Sockel (Fussabdeckung)",
+   "group": "Optionen",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CT": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CTS": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "Competizione": []
+   }
+  },
+  {
+   "ref": "E89",
+   "label": "Zierbügel Competizione",
+   "group": "Optionen",
+   "type": "select",
+   "variants": {
+    "CTM": [],
+    "CT": [],
+    "CTS": [],
+    "Competizione": [
+     "Kunststoff",
+     "Holz",
+     "Metall"
+    ]
+   }
+  },
+  {
+   "ref": "E96",
+   "label": "Anzahl Mühlen",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "1 Mühle",
+     "2 Mühle"
+    ],
+    "CT": [
+     "1 Mühle",
+     "2 Mühle"
+    ],
+    "CTS": [
+     "1 Mühle",
+     "2 Mühle"
+    ],
+    "Competizione": [
+     "1 Mühle",
+     "2 Mühle Standard"
+    ]
+   }
+  },
+  {
+   "ref": "E98",
+   "label": "Auslauf",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Manuell (Standard) inkl. Doppelauslauf",
+     "Manuell (Standard) inkl. Einzelauslauf",
+     "Automatischer Auslauf inkl. Doppelauslauf",
+     "Automatischer Auslauf inkl. Einzelauslauf",
+     "Automatischer Auslauf mit Tassenerkennung inkl. Einzelauslauf"
+    ],
+    "CT": [
+     "Manuell (Standard) inkl. Doppelauslauf",
+     "Manuell (Standard) inkl. Einzelauslauf",
+     "Automatischer Auslauf inkl. Doppelauslauf",
+     "Automatischer Auslauf inkl. Einzelauslauf",
+     "Automatischer Auslauf mit Tassenerkennung inkl. Einzelauslauf"
+    ],
+    "CTS": [
+     "Manuell (Standard) inkl. Doppelauslauf",
+     "Manuell (Standard) inkl. Einzelauslauf",
+     "Automatischer Auslauf inkl. Doppelauslauf",
+     "Automatischer Auslauf inkl. Einzelauslauf"
+    ],
+    "Competizione": [
+     "Manuell (Standard) inkl. Doppelauslauf",
+     "Manuell (Standard) inkl. Einzelauslauf",
+     "Automatischer Auslauf inkl. Doppelauslauf",
+     "Automatischer Auslauf inkl. Einzelauslauf"
+    ]
+   }
+  },
+  {
+   "ref": "E100",
+   "label": "Satzabwurf",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CT": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CTS": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "Competizione": [
+     "Nein (Standard)",
+     "Ja"
+    ]
+   }
+  },
+  {
+   "ref": "E102",
+   "label": "Bohnenbehälter Grösse",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Gross",
+     "Mittel",
+     "Klein"
+    ],
+    "CT": [
+     "Gross",
+     "Mittel",
+     "Klein"
+    ],
+    "CTS": [
+     "Gross",
+     "Mittel",
+     "Klein"
+    ],
+    "Competizione": [
+     "Gross",
+     "Mittel",
+     "Klein"
+    ]
+   }
+  },
+  {
+   "ref": "E104",
+   "label": "Bohnenbehälter abschliessbar",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CT": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CTS": [],
+    "Competizione": []
+   }
+  },
+  {
+   "ref": "E106",
+   "label": "Bohnendetektion",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CT": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CTS": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "Competizione": [
+     "Nein (Standard)",
+     "Ja"
+    ]
+   }
+  },
+  {
+   "ref": "E108",
+   "label": "Abwasser-Füllstandsüberwachung",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CT": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CTS": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "Competizione": [
+     "Nein (Standard)",
+     "Ja"
+    ]
+   }
+  },
+  {
+   "ref": "E110",
+   "label": "Interface",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Kein Interface",
+     "Interface KMIP",
+     "Interface MDB-T",
+     "Interface KBOX P120",
+     "Zahlungsanbindungs Set ohne Interface (RS232)"
+    ],
+    "CT": [
+     "Kein Interface",
+     "Interface KMIP",
+     "Interface MDB-T",
+     "Interface KBOX P120",
+     "Zahlungsanbindungs Set ohne Interface (RS232)"
+    ],
+    "CTS": [],
+    "Competizione": []
+   }
+  },
+  {
+   "ref": "E112",
+   "label": "ThermoplanConnect",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Nein",
+     "THP Connect (LAN)",
+     "THP Connect (WLAN)"
+    ],
+    "CT": [
+     "Nein",
+     "THP Connect (LAN)",
+     "THP Connect (WLAN)"
+    ],
+    "CTS": [
+     "Nein",
+     "THP Connect (LAN)",
+     "THP Connect (WLAN)"
+    ],
+    "Competizione": [
+     "Nein",
+     "THP Connect (LAN)",
+     "THP Connect (WLAN)"
+    ]
+   }
+  },
+  {
+   "ref": "E114",
+   "label": "Sockel (Fussabdeckung)",
+   "group": "TwinTower · Zweitmaschine",
+   "type": "select",
+   "variants": {
+    "CTM": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CT": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "CTS": [
+     "Nein (Standard)",
+     "Ja"
+    ],
+    "Competizione": []
+   }
+  },
+  {
+   "ref": "F119",
+   "label": "Bestellmenge",
+   "group": "Mengen und Bemerkungen",
+   "type": "quantity"
+  },
+  {
+   "ref": "F123",
+   "label": "Tassenwärmer (127.874) · Anzahl",
+   "group": "Mengen und Bemerkungen",
+   "type": "count"
+  },
+  {
+   "ref": "C126",
+   "label": "Bemerkung",
+   "group": "Mengen und Bemerkungen",
+   "type": "textarea"
+  }
+ ]
+}
