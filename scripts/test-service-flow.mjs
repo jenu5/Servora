@@ -1,0 +1,21 @@
+import {readFileSync,readdirSync} from 'node:fs';import {DatabaseSync} from 'node:sqlite';import assert from 'node:assert/strict';
+const src=readFileSync('worker/index.js','utf8');const {saveGroup,closeByPhone,addServiceMonths,finishService}=await import('data:text/javascript;base64,'+Buffer.from(src+'\nexport {saveGroup,closeByPhone,addServiceMonths,finishService};').toString('base64'));
+const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');for(const f of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())db.exec(readFileSync('drizzle/'+f,'utf8'));
+function insert(table,values){const data={};for(const c of db.prepare('PRAGMA table_info('+table+')').all()){if(c.dflt_value!==null&&!Object.hasOwn(values,c.name))continue;data[c.name]=Object.hasOwn(values,c.name)?values[c.name]:c.notnull?(c.type==='INTEGER'?0:''):null}const keys=Object.keys(data);db.prepare('INSERT INTO '+table+' ('+keys.join(',')+') VALUES ('+keys.map(()=>'?').join(',')+')').run(...Object.values(data))}
+const DB={prepare(sql){const stmt=db.prepare(sql);return{bind(...p){return{first:()=>stmt.get(...p)||null,all:()=>({results:stmt.all(...p)}),run:()=>({meta:stmt.run(...p)})}}}},batch(stmts){db.exec('BEGIN');try{const r=stmts.map(s=>s.run());db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}};
+insert('customers',{id:'c',name:'Customer',phone:'044 111 22 33'});insert('machines',{id:'m',customer_id:'c',serial:'S1'});insert('staff',{id:'t',name:'Tech',role:'Technik'});
+insert('inbox',{id:'mail',external_id:'mail1'});insert('jobs',{id:'phonejob',customer_id:'c',machine_id:'m',mail_id:'mail',status:'Offen',type:'Störung'});
+await assert.rejects(()=>closeByPhone(DB,{table:'jobs',id:'phonejob',phone:'',note:'Fixed'},'dispo'),/Telefonnummer/);
+await closeByPhone(DB,{table:'inbox',id:'mail',phone:'044 111 22 33',note:'Neustart per Telefon gelöst.'},'dispo');
+assert.equal(db.prepare('SELECT status FROM jobs WHERE id=?').get('phonejob').status,'Erledigt');assert.equal(db.prepare('SELECT resolution FROM inbox WHERE id=?').get('mail').resolution,'Telefonisch erledigt');assert.equal(db.prepare('SELECT count(*) n FROM service_tasks').get().n,0);
+await assert.rejects(()=>closeByPhone(DB,{table:'jobs',id:'phonejob',phone:'0441112233',note:'Again'},'dispo'),/abgeschlossen/);
+insert('jobs',{id:'service',customer_id:'c',machine_id:'m',staff_id:'t',type:'Wartung',report_started:1,status:'In Arbeit'});
+await saveGroup({DB},'jobs',{id:'service',status:'In Arbeit',minutes:60,report:'Jahresservice ausgeführt',service_date:'2026-11-19',submit_report:true},{id:'t',email:'tech@example.test'});
+const job=db.prepare('SELECT * FROM jobs WHERE id=?').get('service'),task=db.prepare('SELECT * FROM service_tasks WHERE source_job_id=?').get('service');
+assert.equal(job.status,'Erledigt');assert.equal(job.review_state,'Zur Prüfung');assert.equal(task.call_due,'2027-10-19');assert.equal(task.service_due,'2027-11-19');assert.equal(db.prepare('SELECT service_due FROM machines WHERE id=?').get('m').service_due,'2027-11-19');
+await finishService(DB,job,new Date().toISOString());assert.equal(db.prepare('SELECT count(*) n FROM service_tasks').get().n,1);
+assert.equal(addServiceMonths('2024-02-29',12),'2025-02-28');assert.equal(addServiceMonths('2026-03-31',11),'2027-02-28');
+insert('jobs',{id:'next',customer_id:'c',machine_id:'m',staff_id:'t',type:'Wartung',report_started:1,status:'In Arbeit'});db.prepare("UPDATE service_tasks SET status='planned',scheduled_job_id='next' WHERE id=?").run(task.id);
+await saveGroup({DB},'jobs',{id:'next',status:'In Arbeit',minutes:60,report:'Next annual service',service_date:'2027-11-15',submit_report:true},{id:'t'});
+assert.equal(db.prepare('SELECT status FROM service_tasks WHERE id=?').get(task.id).status,'completed');assert.equal(db.prepare("SELECT call_due FROM service_tasks WHERE source_job_id='next'").get().call_due,'2028-10-15');
+console.log('PASS telephone notes and closure, report auto-completion, actual service date +11/+12 months, leap dates, duplicate prevention and next-cycle completion');

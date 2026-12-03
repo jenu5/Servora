@@ -1,0 +1,21 @@
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const src=readFileSync('worker/index.js','utf8');
+const helper=src.slice(src.indexOf('  function invoiceForJob('),src.indexOf('  function directory('));
+const doc=(id,kind,status,job_id)=>({id,kind,status,job_id,customer_name:id,created:'2026-11-19',machine_id:'m'});
+const state={jobs:[{id:'ready',review_state:'Freigegeben'},{id:'drafted',review_state:'Freigegeben'},{id:'cancelled',review_state:'Freigegeben'},{id:'review',review_state:'Zur Prüfung'}],documents:[doc('invoice-draft','Rechnung','Entwurf','drafted'),doc('invoice-cancelled','Rechnung','Storniert','cancelled'),doc('offer-only','Offerte','Versendet','ready')]};
+const c={state,teamName:()=>'Technik',documentTab:'Rechnung',documentStatus:'Alle',types:{Rechnung:['Entwurf','Offen','Bezahlt','Storniert'],Offerte:['Entwurf','Versendet','Angenommen','Abgelehnt']},esc:String,match:()=>true,amount:()=>({total:100}),money:new Intl.NumberFormat('de-CH'),lookup:()=>({brand:'PKS',model:'Test',serial:'123'}),customerName:String,personName:String,localDate:String,num:d=>d.id,pill:String,link:(a,b)=>a+' '+b,button:(a,b)=>a+' '+b,pdfLink:()=>'',card:(a,b)=>a+b,empty:(a,b)=>b};
+vm.createContext(c);vm.runInContext(helper,c);
+assert.deepEqual(Array.from(vm.runInContext('pendingReports().map(j=>j.id)',c)),['ready','cancelled']);
+let html=vm.runInContext('documentOverview()',c);assert.match(html,/invoice-draft/);assert.doesNotMatch(html,/offer-only/);
+c.documentStatus='Offen';html=vm.runInContext('documentOverview()',c);assert.doesNotMatch(html,/invoice-draft/);assert.match(html,/Keine passenden Dokumente/);
+c.documentTab='Offerte';c.documentStatus='Alle';html=vm.runInContext('documentOverview()',c);assert.match(html,/offer-only/);assert.doesNotMatch(html,/invoice-draft/);
+c.documentTab='Rapporte';html=vm.runInContext('documentOverview()',c);assert.match(html,/from-job:ready/);assert.match(html,/from-job:cancelled/);assert.doesNotMatch(html,/from-job:drafted|from-job:review/);
+console.log('PASS invoice/offer separation, status filters and approved-report billing queue with draft/cancelled invoice handling');
+
+const coffeeOffer={...doc('coffee-offer','Offerte','Angenommen',null),shop_vat:260};
+state.documents.push(coffeeOffer);
+assert.match(c.shopDispatchAction(coffeeOffer),/ship-offer:coffee-offer/);
+state.documents.push({...doc('coffee-slip','Lieferschein','Entwurf',null),source_id:coffeeOffer.id});
+assert.match(c.shopDispatchAction(coffeeOffer),/edit:documents:coffee-slip/);

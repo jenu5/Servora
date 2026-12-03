@@ -1,0 +1,18 @@
+import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';import vm from 'node:vm';
+const src=readFileSync('worker/index.js','utf8');const parser=src.slice(src.indexOf('  function parseAction('),src.indexOf("  document.addEventListener('click'"));
+const id='due:3dc57d45-4b60-4d92-92e3-df55cd40faa3:2026-12-19';
+let opened;
+const context={value:'plan-service:'+id,state:{serviceTasks:[{id,machine_id:'m',customer_id:'c',service_due:'2026-12-19',status:'open',call_due:'2026-11-19'}]},lookup:(table,key)=>table==='machines'?{brand:'Thermoplan',model:'BW4',serial:'S1'}:table==='customers'?{name:'Customer'}:null,openEditor:(...args)=>{opened=args},localDate:String,refresh:async()=>{}};
+vm.createContext(context);vm.runInContext(parser,context);
+assert.equal(vm.runInContext('parseAction(value)[1]',context),id);
+assert.equal(vm.runInContext('parseAction("phone-close:jobs:job-1")[2]',context),'job-1');
+assert.equal(vm.runInContext('parseAction("new:documents:Offerte")[2]',context),'Offerte');
+const handler=src.slice(src.indexOf("      if(action==='plan-service'){"),src.indexOf("      if(action==='google-address'){"));
+await vm.runInContext('(async()=>{const [action,a,b]=parseAction(value);'+handler+'})()',context);
+assert.equal(opened[0],'schedule');assert.equal(opened[2].task_id,id);assert.equal(opened[2].customer_name,'Customer');
+const helpers=src.slice(src.indexOf('  function serviceTaskItem('),src.indexOf('  function serviceTaskView('));
+Object.assign(context,{calendarDate:{format:()=> '2026-11-19'},customerName:()=> 'Customer',esc:String,phoneLink:()=> '0441112525',personName:()=>'',eventDate:String,button:(text,action)=>text+' ['+action+']',card:(text,body)=>text+' '+body,empty:(icon,text)=>text,sortJobs:x=>x,openJobs:()=>[{id:'j',title:'Störung',customer_id:'c',priority:'Hoch',start:''}],pill:String});
+vm.runInContext(helpers,context);const dashboard=vm.runInContext('dashboardTasks()',context);
+assert.match(dashboard,/Service terminieren/);assert.ok(dashboard.includes('plan-service:'+id));assert.match(dashboard,/Auftrag terminieren/);
+context.state.serviceTasks[0].call_due='2026-11-20';assert.doesNotMatch(vm.runInContext('dashboardTasks()',context),/plan-service:/);
+console.log('PASS real colon-containing task ID opens scheduler; existing actions preserved; dashboard includes due service and unscheduled orders only');

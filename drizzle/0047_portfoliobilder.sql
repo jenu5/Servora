@@ -1,0 +1,1 @@
+ALTER TABLE portfolio_files ADD COLUMN profile_image INTEGER NOT NULL DEFAULT 0;

@@ -1,0 +1,468 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1794550000000,
+      "tag": "0000_crm",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1794554000000,
+      "tag": "0001_field_service",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1794556000000,
+      "tag": "0002_pks_team",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1794682800000,
+      "tag": "0003_access_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1795060000000,
+      "tag": "0004_user_email_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795060200000,
+      "tag": "0005_document_machine",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1795070000000,
+      "tag": "0006_service_followups",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1795086000000,
+      "tag": "0007_existing_service_dates",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1795090000000,
+      "tag": "0008_machine_water_filter",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1795095000000,
+      "tag": "0009_machine_abo",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1795096000000,
+      "tag": "0010_abo_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1795097000000,
+      "tag": "0011_draft_standard_vat",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1795098000000,
+      "tag": "0012_technician_inventory",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1795110000000,
+      "tag": "0013_document_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1795111000000,
+      "tag": "0014_customer_portfolio",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1795113000000,
+      "tag": "0015_document_discount",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1795114000000,
+      "tag": "0016_abo_acceptance",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1795200000000,
+      "tag": "0017_abo_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1795203000000,
+      "tag": "0018_invoice_terms",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1795210000000,
+      "tag": "0019_payment_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1795215000000,
+      "tag": "0020_push",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1795221000000,
+      "tag": "0021_dispatch_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1795221300000,
+      "tag": "0022_pikett_push_test",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1795222300000,
+      "tag": "0023_report_tariffs",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1795223300000,
+      "tag": "0024_review_notifications_off",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1795224500000,
+      "tag": "0025_offer_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1795226000000,
+      "tag": "0026_servora",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1795227000000,
+      "tag": "0027_technikerzugang",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1795228000000,
+      "tag": "0028_buchhaltung",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1795229000000,
+      "tag": "0029_zweifaktor",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1795229000001,
+      "tag": "0030_duo_push",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1795229000002,
+      "tag": "0031_lieferschein",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1795229000003,
+      "tag": "0032_versandauftraege",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1795229000004,
+      "tag": "0033_versandrechnung",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1795229000005,
+      "tag": "0034_sendungsverfolgung",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1795229000006,
+      "tag": "0035_fahrzeugprofile",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1795229000007,
+      "tag": "0036_fahrzeug_auffuellung",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1795229000008,
+      "tag": "0037_abwesenheiten",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1795229000009,
+      "tag": "0038_maschinenbestellungen",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "6",
+      "when": 1795229000010,
+      "tag": "0039_maschinenofferten",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1795229000011,
+      "tag": "0040_arbeitsrapport",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1795229000012,
+      "tag": "0041_maschinenlieferung",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "6",
+      "when": 1795229000013,
+      "tag": "0042_kunden_lieferadresse",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1795229000014,
+      "tag": "0043_installationsteam",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "6",
+      "when": 1795229000015,
+      "tag": "0044_installierte_maschine",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "6",
+      "when": 1795229000016,
+      "tag": "0045_maschinenaufbereitung",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "6",
+      "when": 1795229000017,
+      "tag": "0046_winterlager",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1795229000018,
+      "tag": "0047_portfoliobilder",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1795229000019,
+      "tag": "0048_maschinenberatung",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "6",
+      "when": 1795229000020,
+      "tag": "0049_beratungsprofil",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "6",
+      "when": 1795229000021,
+      "tag": "0050_empfehlung_bestellung",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "6",
+      "when": 1795229000022,
+      "tag": "0051_neumaschinen_aboofferte",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "6",
+      "when": 1795229000023,
+      "tag": "0052_erster_service",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "6",
+      "when": 1795229000024,
+      "tag": "0053_einsatzvorbereitung",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "6",
+      "when": 1795229000025,
+      "tag": "0054_sanremo_bestellungen",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "6",
+      "when": 1795229000026,
+      "tag": "0055_sanremo_verkauf",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "6",
+      "when": 1795229000027,
+      "tag": "0056_offerte_statuswechsel",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "6",
+      "when": 1795229000028,
+      "tag": "0057_coffeeconcept_versand",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 1795229000029,
+      "tag": "0058_brita_wasserspender",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "6",
+      "when": 1795229000030,
+      "tag": "0059_shopofferte_versand",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "6",
+      "when": 1795229000031,
+      "tag": "0060_kundenservice",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "6",
+      "when": 1795229000032,
+      "tag": "0061_dispo_garantie",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "6",
+      "when": 1795229000033,
+      "tag": "0062_qr_sms",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "6",
+      "when": 1795229000034,
+      "tag": "0063_pikett_zustimmung",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "6",
+      "when": 1795229000035,
+      "tag": "0064_belegnummer",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "6",
+      "when": 1795229000036,
+      "tag": "0065_vertrieb",
+      "breakpoints": true
+    }
+  ]
+}

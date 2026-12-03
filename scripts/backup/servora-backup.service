@@ -1,0 +1,9 @@
+[Unit]
+Description=Verschlüsselte SERVORA-Sicherung mit Wiederherstellungsprüfung
+[Service]
+Type=oneshot
+User=servora-backup
+UMask=0077
+WorkingDirectory=/opt/servora
+EnvironmentFile=/etc/servora/backup.env
+ExecStart=/usr/bin/python3 /opt/servora/scripts/backup.py backup /var/backups/servora

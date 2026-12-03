@@ -1,0 +1,3 @@
+ALTER TABLE jobs ADD COLUMN immediate INTEGER NOT NULL DEFAULT 0;
+--> statement-breakpoint
+ALTER TABLE jobs ADD COLUMN holiday INTEGER NOT NULL DEFAULT 0;

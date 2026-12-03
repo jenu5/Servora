@@ -1,0 +1,3 @@
+DROP VIEW sales_orders;
+--> statement-breakpoint
+CREATE VIEW sales_orders AS SELECT id,family,customer_id,payload,revision,updated,warehouse_serial,prepared_at,advice_version,ordered_at,NULL parent FROM machine_orders UNION ALL SELECT u.id,CASE WHEN o.model LIKE 'brita-%' THEN 'BRITA' ELSE 'Sanremo' END,o.customer_id,json_object('model',o.model,'variant',o.variant,'notes',o.notes,'unit',u.unit,'C15',CASE WHEN o.model LIKE 'brita-%' THEN 'BR-' ELSE 'SR-' END||o.id||' / '||u.unit),1,o.updated,u.warehouse_serial,u.prepared_at,CASE WHEN o.model LIKE 'brita-%' THEN 'BRITA' ELSE 'Sanremo' END,u.ordered_at,o.id FROM sanremo_units u JOIN sanremo_orders o ON o.id=u.order_id;

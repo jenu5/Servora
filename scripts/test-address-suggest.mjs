@@ -1,0 +1,11 @@
+import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';
+const src=readFileSync('worker/index.js','utf8');const {suggestAddresses,selectAddress}=await import('data:text/javascript;base64,'+Buffer.from(src+'\nexport {suggestAddresses,selectAddress};').toString('base64'));
+let requested=0;const env={DB:{prepare(){return{bind(){return{all:()=>({results:[{address:'Teststrasse 1, 8000 Zürich'}]})}}}}}};
+const token=crypto.randomUUID();const original=globalThis.fetch;
+globalThis.fetch=async(url,options)=>{requested++;if(String(url).includes('autocomplete')){const data=JSON.parse(options.body);assert.equal(data.input,'re');assert.deepEqual(data.includedRegionCodes,['ch']);assert.ok(data.includedPrimaryTypes.includes('route'));assert.equal(data.sessionToken,token);return Response.json({suggestions:[{placePrediction:{placeId:'test-id',text:{text:'Teststrasse, Dietikon, Schweiz'}}}]})}assert.equal(new URL(url).searchParams.get('sessionToken'),token);return Response.json({formattedAddress:'Teststrasse 1, 8953 Dietikon, Schweiz'})};
+assert.equal((await suggestAddresses(env,{query:'r'})).saved.length,0);
+assert.equal((await suggestAddresses(env,{query:'re',google:false})).saved.length,1);assert.equal(requested,0);
+const found=await suggestAddresses({...env,GOOGLE_PLACES_API_KEY:'test-only'},{query:'re',google:true,token});assert.equal(found.google[0].id,'test-id');
+assert.match((await selectAddress({...env,GOOGLE_PLACES_API_KEY:'test-only'},{id:'test-id',token})).address,/8953/);
+globalThis.fetch=async()=>new Response('Unavailable',{status:503});assert.equal((await suggestAddresses({...env,GOOGLE_PLACES_API_KEY:'test-only'},{query:'re',google:true,token})).unavailable,true);globalThis.fetch=original;
+console.log('PASS two-character suggestions, Swiss street predictions, token reuse, address selection, missing key and failure fallback (Google mocked)');

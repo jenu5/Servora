@@ -1,0 +1,7 @@
+[Unit]
+Description=Tägliche SERVORA-Datensicherung
+[Timer]
+OnCalendar=*-*-* 02:30:00 Europe/Zurich
+Persistent=true
+[Install]
+WantedBy=timers.target

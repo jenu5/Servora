@@ -1,0 +1,1 @@
+CREATE TABLE absences(employee TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, minutes INTEGER NOT NULL CHECK(minutes BETWEEN 1 AND 510), PRIMARY KEY(employee,day));

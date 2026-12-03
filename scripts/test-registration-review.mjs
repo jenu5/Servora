@@ -1,0 +1,52 @@
+import {readFileSync} from 'node:fs';import {DatabaseSync} from 'node:sqlite';import assert from 'node:assert/strict';import vm from 'node:vm';
+const root=process.cwd();const src=readFileSync(root+'/worker/index.js','utf8');const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+const db=new DatabaseSync(':memory:');for(const f of ['0000_crm','0001_field_service','0002_pks_team','0003_access_requests'])db.exec(readFileSync(root+'/drizzle/'+f+'.sql','utf8'));
+const wrap=s=>({bind(...p){return {first:()=>s.get(...p)||null,all:()=>({results:s.all(...p)}),run:()=>({meta:s.run(...p)})}}});const env={DB:{prepare:s=>wrap(db.prepare(s))},PKS_DISPATCH_EMAILS:'admin@example.test'};
+const call=(path,email,user,body)=>worker.fetch(new Request('https://crm.test'+path,{method:body?'POST':'GET',headers:{'oai-authenticated-user-email':email,'oai-authenticated-user-id':user,origin:'https://crm.test'},body:body?new URLSearchParams(body):undefined}),env);
+assert.equal((await worker.fetch(new Request('https://crm.test/access'),env)).status,302);
+assert.equal((await call('/api/state','new@example.test','new')).status,403);
+assert.equal((await call('/access','new@example.test','new',{action:'request',name:'Test Person'})).status,303);
+assert.equal(db.prepare('SELECT status FROM access_requests').get().status,'pending');
+await call('/access','new@example.test','new',{action:'approve',user_id:'new',role:'Disposition'});assert.equal(db.prepare('SELECT status FROM access_requests').get().status,'pending');
+await call('/access','admin@example.test','admin',{action:'approve',user_id:'new',role:'Disposition'});assert.equal((await call('/','new@example.test','new')).status,200);
+assert.equal((await call('/','new@example.test','other')).status,403);
+await call('/access','admin@example.test','admin',{action:'block',user_id:'new',role:'Disposition'});assert.equal((await call('/api/state','new@example.test','new')).status,403);
+const html=await (await call('/','admin@example.test','admin')).text();new vm.Script(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+// Exercise the actual editor rendering path that previously threw for used parts.
+const f=src.slice(src.indexOf('  function jobSectionPanel('),src.indexOf('  function linkedOrderQuote('))+src.slice(src.indexOf('  function openEditor('),src.indexOf('  function printDoc'));
+const el=()=>({innerHTML:'',textContent:'',hidden:false,open:false,classList:{toggle(){}},scrollIntoView(){},showModal(){this.open=true},closest(){return {scrollIntoView(){}}}});const nodes=new Map();const $=k=>{if(!nodes.has(k))nodes.set(k,el());return nodes.get(k)};
+const record={report_started:1,status:'Erledigt',id:'job',title:'Test',review_state:'Zur Prüfung',minutes:20,customer_id:'customer'};
+const context={repeatFault:()=>'',planPanel:()=>'',$,document:{querySelectorAll:()=>[]},pdfLink:()=>'',eventDate:String,paperWork:[],paperFields:[],icon:()=>'',jobTone:()=>'',teamName:()=>'',previewId:null,lookup:()=>record,current:null,addressVersion:0,addressTimer:0,mapsToken:'',clearTimeout,editable:{jobs:'Auftrag'},labels:{jobs:'Aufträge'},isTech:()=>false,fields:{jobs:[]},field:()=>'',jobAddress:()=>'',state:{jobs:[],documents:[],parts:[{job_id:'job',label:'Dichtung',qty:1,price:500}],photos:[],time:[],laborRate:171},button:()=>'',esc:String,pill:()=>'',table:()=>'<table>parts</table>',cells:()=>'',money:new Intl.NumberFormat('de-CH'),laborPreview:()=>{},num:()=>'',timeDuration:()=>0};vm.createContext(context);vm.runInContext(f+';openEditor("jobs","job",{},true)',context);assert.match($('#form-body').innerHTML,/<table>parts/);assert.equal($('#editor').open,true);assert.equal(context.current.table,'jobs');
+console.log('PASS registration, permissions, approve, revoke, client syntax, review editor with used parts');
+// Administrators can preconfigure CRM access without a pre-existing request.
+assert.match(await (await call('/access','admin@example.test','admin')).text(),/Benutzer hinzufügen/);
+const initialCount=db.prepare('SELECT count(*) AS n FROM access_requests').get().n;
+await call('/access','new@example.test','new',{action:'create',name:'Unauthorized',email:'bad@example.test',role:'Disposition'});
+assert.equal(db.prepare('SELECT count(*) AS n FROM access_requests').get().n,initialCount);
+let inviteResult=await call('/access','admin@example.test','admin',{action:'create',name:'New Backoffice',email:'office@example.test',role:'Disposition'});
+assert.equal(inviteResult.status,303);
+assert.match(db.prepare('SELECT user_id FROM access_requests WHERE email=?').get('office@example.test').user_id,/^invite:/);
+await call('/access','admin@example.test','admin',{action:'create',name:'Duplicate',email:'OFFICE@example.test',role:'Disposition'});
+assert.equal(db.prepare('SELECT count(*) AS n FROM access_requests WHERE email=?').get('office@example.test').n,1);
+assert.equal((await call('/','stranger@example.test','stranger')).status,403);
+assert.equal((await call('/','office@example.test','office-id')).status,200);
+assert.equal(db.prepare('SELECT user_id FROM access_requests WHERE email=?').get('office@example.test').user_id,'office-id');
+assert.equal((await call('/','office@example.test','another-id')).status,403);
+await call('/access','admin@example.test','admin',{action:'block',user_id:'office-id',role:'Disposition',name:'Office Renamed'});
+assert.equal((await call('/','office@example.test','office-id')).status,403);
+assert.equal(db.prepare('SELECT name FROM access_requests WHERE user_id=?').get('office-id').name,'Office Renamed');
+const noTech=await call('/access','admin@example.test','admin',{action:'create',name:'Missing Staff',email:'tech@example.test',role:'Technik'});
+assert.equal(db.prepare('SELECT count(*) AS n FROM access_requests WHERE email=?').get('tech@example.test').n,0);
+assert.match(await noTech.text(),/Techniker/);
+console.log('PASS admin create, unauthorized create, duplicate email, first-login identity binding, revoke and rename');
+for(const path of ['/buero','/technik']){
+ const login=await (await worker.fetch(new Request('https://crm.test'+path),env)).text();
+ assert.ok(login.includes('return_to='+encodeURIComponent(path)));
+ assert.equal((await call(path,'new@example.test','new')).status,403);
+}
+await call('/access?bereich=Disposition','pending-office@example.test','office-request',{action:'request',name:'Büro Test'});
+const pendingOffice=db.prepare('SELECT status,role FROM access_requests WHERE user_id=?').get('office-request');
+assert.equal(pendingOffice.role,'Disposition');assert.equal(pendingOffice.status,'pending');
+const roster=await(await call('/access?person=pks-renata-rado','admin@example.test','admin')).text();
+assert.match(roster,/Zugang vorbereiten/);assert.match(roster,/value="Renata Rado"/);
+console.log('PASS separate login links, blocked accounts, pending office registration and roster prefill');

@@ -1,0 +1,1 @@
+ALTER TABLE mfa_accounts ADD COLUMN last_push INTEGER NOT NULL DEFAULT 0;

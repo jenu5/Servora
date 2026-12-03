@@ -1,0 +1,1 @@
+ALTER TABLE jobs ADD COLUMN paper_report TEXT NOT NULL DEFAULT '{}';
