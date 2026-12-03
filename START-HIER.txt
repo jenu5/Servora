@@ -1,0 +1,77 @@
+﻿SERVORA by PKS · Benutzername und Passwort unter Windows
+
+1. ZIP entpacken. Node.js ab Version 24 muss installiert sein
+   (https://nodejs.org/en/download). START-SERVORA.cmd doppelklicken.
+2. Beim ersten Start öffnet sich die Einrichtung im Browser. Falls kein Fenster
+   erscheint, den persönlichen Link aus dem Startfenster auf diesem PC öffnen.
+   Für Jenusan ist die Konto-Adresse jenu5@icloud.com vorbereitet. Benutzername
+   z. B. jenusan und ein eigenes Passwort mit mindestens 12 Zeichen festlegen.
+3. Mit Benutzername und Passwort anmelden. In Einstellungen die
+   Benutzerverwaltung öffnen oder http://127.0.0.1:17831/access aufrufen.
+4. Bei einem vorhandenen Mitarbeitenden den gewünschten Benutzernamen eingeben
+   und «Startpasswort erstellen» wählen. Neue Personen unten über
+   «Benutzer hinzufügen» erfassen, Rolle und gegebenenfalls Techniker zuordnen.
+   Das einmal angezeigte Startpasswort der jeweiligen Person privat mitteilen.
+5. Wer sich zum ersten Mal anmeldet, ersetzt das Startpasswort durch ein eigenes.
+   Die Rolle Technik führt zur Techniker-App, Disposition und Administrator
+   führen ins Büro. In der Benutzerverwaltung lassen sich Konten sperren und
+   Startpasswörter neu vergeben.
+
+Zum Testen auf demselben PC ein privates Browserfenster für den zweiten Nutzer
+öffnen. Bei späteren Starts erscheint die Anmeldung. Das Startfenster muss
+während der Benutzung geöffnet bleiben.
+Bei vergessenem Admin-Passwort das Startfenster schliessen und auf diesem
+Windows-PC ADMIN-PASSWORT.cmd starten. Der Wiederherstellungslink ist persönlich.
+
+Diese Ausgabe verwendet eine eigene lokale Datenbank und den Programmstand
+der SERVORA-Live-Version 132 mit dem Espresso-Willkommensvideo. Enthalten sind die freigegebenen Kontoeinträge
+für die Einrichtung und die PKS-Teamvorlagen. Kundendaten, frühere Passwörter,
+Aufträge und Integrationszugänge aus dem Livebetrieb sind nicht enthalten.
+Die lokalen Daten bleiben beim Neustart unter %LOCALAPPDATA%\SERVORA-Passwort-CRM
+erhalten. ZIP intern behandeln. Personen mit Zugriff auf das Windows-Konto
+können die lokalen Daten und die Admin-Wiederherstellung erreichen.
+
+127.0.0.1 ist nur auf dem jeweiligen PC erreichbar. Für einen gemeinsamen
+Zugang über Handy, Tablet und andere PCs braucht es einen eingerichteten
+Hostingplatz mit HTTPS und eine zentrale Datenbank. Dieser Starter ist für
+den einzelnen Windows-PC vorgesehen.
+
+
+QUELLCODE UND WEITERENTWICKLUNG
+
+Im Ordner worker stehen die bearbeitbaren Programmdateien für das CRM,
+die Büro- und Technikeroberfläche, Medien, Formulare und Bibliotheken.
+drizzle enthält das Datenbankschema und seine Änderungen. server.mjs startet
+den lokalen Webserver mit Passwortanmeldung. dist/server/index.js ist die
+bereits gebaute Anwendung. Für den ersten Start genügt Node.js 24.
+
+Nach Änderungen im Ordner SERVORA unter Linux oder in Git Bash für Windows
+mit installiertem Node.js «bash scripts/build.sh» und «npm run validate»
+ausführen. Beim nächsten Serverstart laufen die Änderungen. Die Quellen des
+CRM entsprechen dem Stand 36a859bccacebef2077892fee5231796776f9b49.
+README.md beschreibt die ursprüngliche gehostete Ausgabe.
+
+WECHSEL VOM ONLINEBETRIEB
+
+Diese Ausgabe startet mit den im Quellcode enthaltenen Vorlagen. Für die
+Übernahme des laufenden CRM braucht eure IT eine separate Sicherung der
+Produktivdaten. Vor der Umstellung Kunden, Maschinen, Rapporte und Dokumente
+samt Anhängen in einer separaten Testdatenbank wiederherstellen. Anzahl und
+Stichproben mit dem bisherigen CRM abgleichen. Konten und Technikerzuordnungen
+auf die lokale Anmeldung abbilden und mit je einem Büro- und Technikkonto testen.
+
+Falls bereits die Windows-Version mit Passwortlogin auf diesem PC läuft,
+nutzt der Starter deren Datenordner weiter. Vor dem ersten Start die alte
+Version schliessen und den gesamten Datenordner sichern. Für einen separaten
+Test kann die Umgebungsvariable SERVORA_LOCAL_DATA auf einen neuen Ordner zeigen.
+
+Für den gemeinsamen Betrieb der Firma muss eure IT eine zentrale Installation
+mit eigener HTTPS-Adresse, geeignetem Anmeldesystem und Sicherung einrichten.
+Der lokale Starter bindet an 127.0.0.1. Öffentliche QR-Meldewege, eingehende
+Mail-Webhooks und geplante Aufgaben brauchen eine eigene Serveranbindung.
+
+Zugänge zu Bexio, Microsoft 365, Google Maps, SMS und optionaler OpenAI-KI
+werden separat eingerichtet. Die optionalen Variablennamen stehen in server.mjs.
+Passwörter und API-Schlüssel gehören in die Konfiguration des Zielservers.
+Die lokale Anmeldung und die CRM-Grundfunktionen benötigen kein ChatGPT-Konto.
+Die bestehende Online-Version erst nach geprüfter Übernahme abschalten.
