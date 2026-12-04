@@ -33,7 +33,7 @@ const dummy=encodePassword(secret());
 export function createHostedApp(client, config={}) {
   const db=database(client);
   const atomic=db.atomic;
-  const env={DB:db};
+  const env={DB:db,settingsMfaAvailable:/^[a-f0-9]{64}$/i.test(config.SERVORA_MFA_KEY||'')};
   for(const key of ['BEXIO_API_TOKEN','GOOGLE_MAPS_BROWSER_KEY','GOOGLE_PLACES_API_KEY',
       'M365_CLIENT_ID','M365_CLIENT_SECRET','M365_TENANT_ID','PKS_MAIL_SENDER',
       'SERVORA_AI_KEY','SERVORA_AI_MODEL','SERVORA_OVERPASS_URL',
@@ -41,7 +41,16 @@ export function createHostedApp(client, config={}) {
     if(config[key]) env[key]=config[key];
   }
   const pilotLogin=clean(config.SERVORA_MFA_PILOT).toLowerCase();
-  const requiresMfa=login=>config.SERVORA_REQUIRE_MFA==='true'||login.toLowerCase()===pilotLogin;
+  async function requiresMfa(login){
+    if(config.SERVORA_REQUIRE_MFA==='true'||login.toLowerCase()===pilotLogin)return true;
+    try{
+      const rule=await db.prepare("SELECT values_json FROM servora_program_settings WHERE area='zugang' ORDER BY id DESC LIMIT 1").get();
+      return rule?JSON.parse(rule.values_json).allMfa===true:false;
+    }catch(error){
+      if(/no such table: (?:main\.)?servora_program_settings/i.test(error.message))return false;
+      throw error;
+    }
+  }
   const factorProof=raw=>digest('servora/mfa/session/'+raw);
   const verifiedFactor=db.prepare(`SELECT 1 FROM mfa_sessions s JOIN mfa_accounts a
     ON a.user_id=s.user_id AND a.recovery=s.factor_id
@@ -181,7 +190,7 @@ export function createHostedApp(client, config={}) {
         if(bucket.attempts>8)return page('Bitte später versuchen','<p>Bitte in 15 Minuten erneut anmelden.</p>',429);
         const u=await selectLogin.get(login);
         if(!matches(pw,u?.password||dummy)||u?.status!=='approved')return page('Anmeldung fehlgeschlagen','<p>Benutzername, Passwort oder Freigabe prüfen.</p><a href="/login">Erneut versuchen</a>',401);
-        await db.prepare('DELETE FROM servora_login_attempts WHERE login=?').run(login);const t=(requiresMfa(u.username)?'m1.':'')+secret();
+        await db.prepare('DELETE FROM servora_login_attempts WHERE login=?').run(login);const t=(await requiresMfa(u.username)?'m1.':'')+secret();
         await atomic(async()=>{await db.prepare('DELETE FROM servora_sessions WHERE expires<=? OR hash=?').run(Date.now(),digest(raw||''));const saved=await db.prepare('INSERT INTO servora_sessions SELECT ?,member,? FROM servora_passwords WHERE member=? AND password=?').run(digest(t),Date.now()+28800000,u.member,u.password);check(saved.meta.changes===1,'Bitte erneut anmelden.');});
         return redirect(u.must_change?'/passwort':u.role==='Technik'?'/technik':'/buero',cookie(t,28800));
       }
@@ -189,7 +198,7 @@ export function createHostedApp(client, config={}) {
       if(path==='/zweifaktor/abmelden'||path==='/logout'){
         await db.prepare('DELETE FROM servora_sessions WHERE hash=?').run(digest(raw));return redirect('/login',cookie('',0));
       }
-      if(requiresMfa(user.username)){
+      if(await requiresMfa(user.username)){
         const result=await challenge(request,user,raw);
         if(result)return result;
       }

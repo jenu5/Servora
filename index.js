@@ -68,6 +68,230 @@ const company = {
   hours:'Mo–Do 08:00–12:00 und 13:00–17:00, Fr 08:00–12:00 und 13:00–16:00',
   sources:{contact:'https://www.pksag.ch/kontakt',team:'https://www.pksag.ch/team',service:'https://www.pksag.ch/service',about:'https://www.pksag.ch/ueber_pks',cleaning:'https://www.pksag.ch/maschinenreinigung',references:'https://www.pksag.ch/referenzen'}
 };
+// A revision stores one complete section. Read effective revisions by date,
+// so a future tariff does not change the price of yesterday's service.
+const settingGroups = {
+  firma: ['Firma & Dokumente', [
+    ['name','Firmenname',company.name],['street','Strasse und Nr.',company.street],
+    ['locality','PLZ und Ort',company.locality],['email','Kontakt-E-Mail',company.email,'email'],
+    ['phone','Telefon',company.phone],['vatNumber','MWST-Nummer',company.vatNumber],['hours','Öffnungszeiten im Firmenprofil',company.hours],['iban','IBAN auf neuen Rechnungs-PDFs','','iban'],['invoiceText','Schlusstext für neue Rechnungen','Vielen Dank für Ihren Auftrag.'],['quoteText','Schlusstext für neue Offerten','Wir freuen uns auf Ihren Auftrag.'],['footer','Zusatzzeile im PDF-Fuss','','optional']
+  ]],
+  zugang: ['Benutzer & Sicherheit', [['allMfa','Zwei-Faktor-Anmeldung für alle CRM-Konten verlangen',false]]],
+  tarife: ['Tarife & Preise', [
+    ['labor','Servicearbeit pro Stunde (CHF)',171,0,10000,0.01],['travel','Fahrt ohne Abo (CHF)',160,0,10000,0.01],
+    ['install','Installation (CHF)',500,0,100000,0.01],['night','Nacht- und Samstagszuschlag (%)',50,0,300,1],
+    ['sunday','Sonn- und Feiertagszuschlag (%)',100,0,300,1],['urgent','Soforteinsatz tagsüber (CHF)',80,0,10000,0.01],
+    ['urgentAfter','Soforteinsatz ausserhalb Tarifzeit (CHF)',150,0,10000,0.01]
+  ]],
+  finanzen: ['Buchhaltung & bexio', [
+    ['grace','Zusätzliche Wartetage bis zur Mahnung',0,0,90,1],['days','Zahlungsfrist in Tagen',30,10,30,1],['vat','Standard-MWST für neue Servicebelege (%)',8.1,0,100,0.01]
+  ]],
+  dispo: ['Disposition & Pikett', [
+    ['grid','Terminraster (5, 10, 15, 20, 30 oder 60 Min.)',15,5,60,1],['holidays','Pikett-Feiertage (JJJJ-MM-TT, mit Komma trennen)','','holidays'],['duration','Dauer neuer Einsätze (Min.)',60,15,480,15],['horizon','Suchzeitraum für Terminvorschläge (Tage)',7,1,60,1],
+    ['start','Bürobeginn (Stunde)',8,0,23,1],['end','Büroschluss Montag–Donnerstag',17,1,24,1],['friday','Büroschluss Freitag',16,1,24,1],
+    ['lunch','Mittagspikett von 12 bis 13 Uhr',true]
+  ]],
+  rapport: ['Techniker-App & Rapporte', [
+    ['signature','Kundenunterschrift beim Einreichen verlangen',false],['photo','Mindestens ein Einsatzfoto verlangen',false]
+  ]],
+  personal: ['Personal & Arbeitszeit', [['weekly','Wochen-Soll für Vollzeit (Stunden)',42.5,1,60,0.25]]],
+  service: ['Kunden, Maschinen & Serviceabos', [
+    ['months','Intervall bis zum nächsten Maschinenservice (Monate)',12,1,60,1],['lead','Erinnerung vor Fälligkeit (Monate)',1,0,24,1]
+  ]],
+  lager: ['Lager, Fahrzeuge & Versand', [
+    ['minimum','Mindestbestand für neue Lagerartikel',0,0,100000,1],['location','Standardlagerort für neue Artikel','', 'optional'],['post','Standardtarif für neue Postsendungen','PostPac Economy','post']
+  ]],
+  eingang: ['E-Mail, KI & Benachrichtigungen', [
+    ['senders','Zusätzliche Absender der Telefonzentrale, mit Komma trennen','','emails'],
+    ['auto','Aus erkannten Störungsmeldungen einen Auftragsentwurf erstellen',true],
+    ['analysis','KI-Auswertung von E-Mails erlauben',true],['assistant','KI-Reparaturassistent erlauben',true]
+  ]],
+  verbindungen: ['Verbindungen & Kosten', [
+    ['sharepoint','Link zur SharePoint-Dokumentenbibliothek','','sharepoint'],
+    ['hosting','Monatskosten Hosting (CHF, manuell)',0,0,100000,0.01],['database','Monatskosten Datenbank (CHF, manuell)',0,0,100000,0.01],
+    ['other','Monatskosten KI und weitere Dienste (CHF, manuell)',0,0,100000,0.01],['budget','Budget pro Monat (CHF, 0 = ohne Warnung)',0,0,100000,0.01]
+  ]],
+  sicherung: ['Datenschutz & Sicherung', [
+    ['contact','Kontakt für Datenauskünfte','','optional'],['retention','Interne Aufbewahrungsregel','','optional'],
+    ['backup','Datum der zuletzt kontrollierten Sicherung','','date'],['restore','Datum des letzten erfolgreichen Wiederherstellungstests','','date']
+  ]]
+};
+const settingsSchema = 'CREATE TABLE IF NOT EXISTS servora_program_settings (id INTEGER PRIMARY KEY, area TEXT NOT NULL, effective TEXT NOT NULL, values_json TEXT NOT NULL, actor TEXT NOT NULL, saved TEXT NOT NULL)';
+async function documentLogo(db,business){
+  if(business.logoId){
+    const row=await q(db,'SELECT png FROM servora_program_logos WHERE id=?',business.logoId).first();
+    if(row)return Uint8Array.from(atob(row.png),c=>c.charCodeAt(0));
+  }
+  return Uint8Array.from(atob(brandImages.logo),c=>c.charCodeAt(0));
+}
+async function storeLogo(db,file){
+  assert(file.size<=200000,'Das Logo darf maximal 200 KB gross sein.');
+  const bytes=new Uint8Array(await file.arrayBuffer()),v=new DataView(bytes.buffer);
+  assert(bytes.length>=33&&v.getUint32(0)===0x89504e47&&v.getUint32(4)===0x0d0a1a0a&&v.getUint32(12)===0x49484452,'Bitte ein PNG-Logo auswählen.');
+  const width=v.getUint32(16),height=v.getUint32(20);
+  assert(width>0&&height>0&&width<=2400&&height<=1200,'Bildgrösse maximal 2400 × 1200 Pixel.');
+  try{await (await PDFLib.PDFDocument.create()).embedPng(bytes);}catch{throw new InputError('Das PNG konnte nicht gelesen werden.');}
+  let binary='';for(const b of bytes)binary+=String.fromCharCode(b);
+  const logoId=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+  await q(db,'CREATE TABLE IF NOT EXISTS servora_program_logos (id TEXT PRIMARY KEY,png TEXT NOT NULL)').run();
+  await q(db,'INSERT OR IGNORE INTO servora_program_logos VALUES(?,?)',logoId,btoa(binary)).run();
+  return logoId;
+}
+const settingsReady = new WeakSet();
+async function readSettings(db){
+  if(!settingsReady.has(db)){await q(db,settingsSchema).run();settingsReady.add(db);}
+  return (await q(db,'SELECT * FROM servora_program_settings ORDER BY effective DESC,id DESC').all()).results;
+}
+function groupValues(history,area,day){
+  const stored=history.find(row=>row.area===area && row.effective<=day);
+  return Object.assign(Object.fromEntries(settingGroups[area][1].map(([name,,value])=>[name,value])),stored?JSON.parse(stored.values_json):{});
+}
+function prefs(db,area,day){return groupValues(db.programHistory||[],area,day||serviceDay(now()));}
+function documentCompany(db,created){
+  const cutoff=created?Date.parse(created):Date.now();
+  const history=(db.programHistory||[]).filter(row=>Date.parse(row.saved)<=cutoff);
+  return {...company,...groupValues(history,'firma',serviceDay(new Date(cutoff)))};
+}
+function effectiveRate(history,day){
+  return history.find(r=>r.day<=day)?.rate||{labor:171,travel:160,install:500,night:50,sunday:100,urgent:80,urgentAfter:150};
+}
+function weeklyMinutes(targets,day,employee){
+  const date=new Date(day+'T12:00:00Z');
+  date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);
+  const monday=date.toISOString().slice(0,10);
+  const target=targets.find(t=>t.day<=monday);
+  const percent=target?.people?.[String(employee).toLowerCase()]??100;
+  return Math.round((target?.hours??42.5)*60*percent/100);
+}
+function timeTargets(db,only){
+  return (db.programHistory||[]).filter(r=>r.area==='personal').map(r=>{
+    const {weekly,people={}}=JSON.parse(r.values_json);
+    return {day:r.effective,hours:weekly,people:only?{[only]:people[only]??100}:people};
+  });
+}
+function settingsState(db,only){
+  return {rates:(db.programHistory||[]).filter(r=>r.area==='tarife').map(r=>({day:r.effective,rate:JSON.parse(r.values_json)})),
+    targets:timeTargets(db,only),
+    finance:prefs(db,'finanzen'),dispatch:prefs(db,'dispo'),warehouse:prefs(db,'lager'),service:prefs(db,'service')};
+}
+function validateSettings(fields,data,today){
+  const result={};
+  for(const [key,label,fallback,kind,max,step] of fields){
+    const value=String(data.get(key)??'').trim();
+    if(typeof fallback==='boolean'){result[key]=value==='on';continue;}
+    if(typeof fallback==='number'){
+      const n=Number(value.replace(',','.'));
+      assert(value!==''&&Number.isFinite(n)&&n>=kind&&n<=max&&Math.abs(n/step-Math.round(n/step))<1e-6,label+' prüfen.');
+      result[key]=n;continue;
+    }
+    assert(value.length<=350&&(!/[\u0000-\u001f]/.test(value)),label+' prüfen.');
+    if(!['optional','date','emails','sharepoint','iban','holidays'].includes(kind))assert(value,label+' ausfüllen.');
+    if(kind==='post')assert(['PostPac Economy','PostPac Priority','A-Post B5','B-Post B5','A-Post B4','B-Post B4','Eigener Tarif'].includes(value),label+' prüfen.');
+    if(kind==='email')assert(validEmail(value),label+' prüfen.');
+    if(kind==='emails'&&value)assert(value.split(',').every(x=>validEmail(x.trim())),label+' prüfen.');
+    if(kind==='iban'&&value){
+      const iban=value.replace(/\s+/g,'').toUpperCase();
+      const digits=(iban.slice(4)+iban.slice(0,4)).replace(/[A-Z]/g,c=>String(c.charCodeAt(0)-55));
+      assert(/^(CH|LI)\d{2}[0-9A-Z]{17}$/.test(iban)&&BigInt(digits)%97n===1n,'Bitte eine gültige Schweizer oder liechtensteinische IBAN eingeben.');
+      result[key]=iban;continue;
+    }
+    if(kind==='holidays'&&value)assert(value.split(',').every(x=>settingDay(x.trim())),label+' prüfen.');
+    if(kind==='date'&&value)assert(settingDay(value)&&value<=today,label+' prüfen.');
+    if(kind==='sharepoint'&&value){
+      let url;try{url=new URL(value);}catch{}
+      assert(url?.protocol==='https:'&&url.hostname.endsWith('.sharepoint.com')&&!url.username&&!url.password,label+' prüfen.');
+    }
+    result[key]=value;
+  }
+  return result;
+}
+function settingDay(s){return /^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;}
+function settingInput(field,value){
+  const [key,label,fallback,kind,max,step]=field;
+  if(typeof fallback==='boolean')return '<label class="check"><input type="checkbox" name="'+key+'" '+(value?'checked':'')+'>'+safeHTML(label)+'</label>';
+  if(kind==='post')return '<label>'+safeHTML(label)+'<select name="'+key+'">'+['PostPac Economy','PostPac Priority','A-Post B5','B-Post B5','A-Post B4','B-Post B4','Eigener Tarif'].map(x=>'<option '+(value===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label>';
+  const type=typeof fallback==='number'?'number':kind==='email'?'email':kind==='date'?'date':'text';
+  return '<label>'+safeHTML(label)+'<input type="'+type+'" name="'+key+'" value="'+safeHTML(value)+'" '+
+    (type==='number'?'required min="'+kind+'" max="'+max+'" step="'+step+'"':'maxlength="350"')+'></label>';
+}
+const settingLinks={
+  zugang:[['/access','Benutzer, Rollen und Freigaben'],['/passwort','Mein Passwort ändern']],
+  finanzen:[['/buero?bereich=documents','Rechnungen und Zahlungsstatus']],
+  dispo:[['/buero?bereich=calendar','Einsatzplanung und Pikettvertretung']],
+  rapport:[['/buero?bereich=review','Rapporte prüfen']],
+  personal:[['/buero?bereich=time','Stunden und Abwesenheiten']],
+  service:[['/buero?bereich=subscriptions','Aktive Serviceabos'],['/buero?bereich=aboPrices','Abo-Preisliste']],
+  lager:[['/buero?bereich=vehicle','Fahrzeugbestände und Auffüllung'],['/buero?bereich=stock','Lagerartikel']],
+  eingang:[['/buero?bereich=settings','Benachrichtigungen und Telefonmeldung testen']],
+  verbindungen:[['/api/kundenservice?view=status','Integrationskontrolle']],
+  sicherung:[['/api/kundenservice?view=status','Meldungen des Sicherungsdiensts']]
+};
+async function programSettings(request,env,access,email){
+  const html=(content,status=200)=>new Response('<!doctype html><html lang="de-CH"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Programmeinstellungen · SERVORA</title><style>*{box-sizing:border-box}body{margin:0;background:#f6f5f2;color:#252525;font:16px/1.5 system-ui}main{max-width:980px;margin:auto;padding:24px}nav{display:flex;gap:8px;flex-wrap:wrap}a{color:#87410a}nav a,button{display:inline-block;padding:8px 12px;border-radius:6px}nav a{background:white;text-decoration:none}nav a[aria-current]{background:#282623;color:white}section{background:white;padding:20px;border-radius:10px;margin:18px 0}form{display:grid;gap:12px}label{display:grid;gap:4px}input{padding:9px;border:1px solid #aaa;border-radius:5px;font:inherit}.check{display:flex;align-items:center;gap:8px}button{background:#e57c27;color:#171717;border:0;font:inherit;justify-self:start}p{overflow-wrap:anywhere}</style><main><a href="/buero?bereich=settings">‹ Zurück zu SERVORA</a><h1>Programmeinstellungen</h1>'+content+'</main></html>',{status,headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'same-origin','Content-Security-Policy':"frame-ancestors 'none'; form-action 'self'; base-uri 'none'"}});
+  if(!access.admin)return html('<p>Für die Administration reserviert.</p>',403);
+  const url=new URL(request.url),area=url.searchParams.get('bereich')||'firma';
+  if(!Object.hasOwn(settingGroups,area))return html('<p>Unbekannter Bereich.</p>',404);
+  const [title,fields]=settingGroups[area],db=env.DB,history=db.programHistory,today=serviceDay(now());
+  const people=area==='personal'?(await q(db,"SELECT lower(email) AS email,max(name) AS name FROM (SELECT email,name FROM staff UNION ALL SELECT email,name FROM access_requests WHERE status='approved') WHERE email<>'' GROUP BY lower(email) ORDER BY name").all()).results:[];
+  const revisions=history.filter(row=>row.area===area);
+  const version=Math.max(0,...revisions.map(r=>r.id));
+  const path='/api/programmeinstellungen?bereich='+area;
+  if(request.method==='POST'){
+    if(request.headers.get('origin')!==url.origin)return html('<p>Unzulässiger Ursprung.</p>',403);
+    const type=request.headers.get('content-type')||'';
+    const multipart=area==='firma'&&type.startsWith('multipart/form-data');
+    if(!multipart&&!type.startsWith('application/x-www-form-urlencoded'))return html('<p>Formulareingabe erforderlich.</p>',415);
+    const bytes=await request.arrayBuffer();
+    if(bytes.byteLength>(multipart?220000:24000))return html('<p>Eingabe zu lang.</p>',413);
+    const data=multipart?await new Response(bytes,{headers:{'Content-Type':type}}).formData():new URLSearchParams(new TextDecoder().decode(bytes));
+    try{
+      assert(fields.length,'Keine bearbeitbaren Felder.');
+      const values=validateSettings(fields,data,today);
+      if(area==='personal'){
+        values.people={...prefs(db,'personal').people};
+        for(const person of people){
+          const key='percent_'+person.email;
+          if(!data.has(key))continue;
+          const raw=data.get(key),pct=Number(raw);
+          assert(raw.trim()!==''&&Number.isInteger(pct)&&pct>=0&&pct<=100,'Pensum von '+person.name+' prüfen.');
+          values.people[person.email]=pct;
+        }
+      }
+      if(area==='firma'){
+        const file=data.get('logo');
+        values.logoId=file?.size?await storeLogo(db,file):data.has('removeLogo')?'':prefs(db,'firma').logoId||'';
+      }
+      if(area==='zugang'&&values.allMfa)assert(env.settingsMfaAvailable,'Bitte zuerst den vorhandenen MFA-Schlüssel in Vercel konfigurieren und das Anmelde-Update installieren.');
+      if(area==='dispo')assert([5,10,15,20,30,60].includes(values.grid),'Erlaubte Raster in Minuten: 5, 10, 15, 20, 30 oder 60.');
+      if(area==='dispo')assert(values.start<Math.min(values.end,values.friday),'Bürozeiten prüfen.');
+      if(area==='service')assert(values.lead<=values.months,'Die Erinnerung liegt vor dem Beginn des Serviceintervalls.');
+      const scheduled=['tarife','personal'].includes(area),effective=scheduled?data.get('effective'):today;
+      assert(settingDay(effective)&&effective>=today,'Bitte heute oder ein künftiges Datum wählen.');
+      const saved=await q(db,'INSERT INTO servora_program_settings(area,effective,values_json,actor,saved) SELECT ?,?,?,?,? WHERE (SELECT coalesce(max(id),0) FROM servora_program_settings WHERE area=?)=?',area,effective,JSON.stringify(values),email,now(),area,Number(data.get('version'))).run();
+      if(!saved.meta.changes)return html('<p>Der Bereich wurde inzwischen geändert. Bitte neu öffnen und die Werte vergleichen.</p><a href="'+path+'">Bereich öffnen</a>',409);
+      return new Response(null,{status:303,headers:{Location:path+'&gespeichert=1','Cache-Control':'no-store'}});
+    }catch(e){if(!(e instanceof InputError))throw e;return html('<p>'+safeHTML(e.message)+'</p><a href="'+path+'">Zur Eingabe</a>',400);}
+  }
+  if(request.method!=='GET')return html('<p>Methode nicht verfügbar.</p>',405);
+  const values=prefs(db,area);
+  let extra='';
+  if(area==='zugang')extra='<p>Die Vercel-Vorgaben für einzelne Pilotkonten oder die gesamte Firma gelten zusätzlich.</p>';
+  if(area==='finanzen')extra='<p>Die MWST-Vorgabe gilt für gewöhnliche neue Servicebelege. Übernommene Offerten und Artikel mit eigenem Steuersatz behalten ihre Konditionen.</p>';
+  if(area==='personal')extra='<p>Für das Wochensoll gilt der am Montag gültige Wert.</p>';
+  if(area==='verbindungen'){
+    const cost=values.hosting+values.database+values.other;
+    extra='<p>Erfasste Monatskosten <strong>CHF '+cost.toFixed(2)+'</strong>'+((values.budget&&cost>values.budget)?' · Budget überschritten':'')+'</p>';
+    for(const [label,ready] of [['bexio',env.BEXIO_API_TOKEN],['Outlook',graphReady(env)],['Google Maps',env.GOOGLE_MAPS_BROWSER_KEY],['KI',aiReady(env)]])extra+='<p>'+label+' · '+(ready?'Zugang konfiguriert':'Einrichtung offen')+'</p>';
+    if(values.sharepoint)extra+='<p><a href="'+safeHTML(values.sharepoint)+'">Dokumentenbibliothek öffnen</a></p>';
+  }
+  if(area==='sicherung')extra='<p>Diese Daten dokumentieren manuelle Prüfungen. Automatische Sicherungsläufe erscheinen separat in der Integrationskontrolle.</p>';
+  const nav='<nav>'+Object.entries(settingGroups).map(([id,[label]])=>'<a '+(id===area?'aria-current="page"':'')+' href="?bereich='+id+'">'+label+'</a>').join('')+'</nav>';
+  const form=fields.length?'<form method="post" '+(area==='firma'?'enctype="multipart/form-data"':'')+' action="'+path+'"><input type="hidden" name="version" value="'+version+'">'+fields.map(f=>settingInput(f,values[f[0]])).join('')+people.map(p=>'<label>'+safeHTML(p.name)+' · Pensum (%)<input type="number" name="percent_'+safeHTML(p.email)+'" min="0" max="100" required value="'+safeHTML(values.people?.[p.email]??100)+'"></label>').join('')+(area==='firma'?'<label>Logo für neue PDF-Belege (PNG, maximal 200 KB)<input type="file" name="logo" accept="image/png"></label>'+(values.logoId?'<label class="check"><input type="checkbox" name="removeLogo">Wieder das PKS-Standardlogo verwenden</label>':''):'')+(['tarife','personal'].includes(area)?'<label>Gültig ab<input type="date" name="effective" value="'+today+'" min="'+today+'" required></label>':'')+'<button>Speichern</button></form>':'';
+  const links=(settingLinks[area]||[]).map(([href,label])=>'<p><a href="'+href+'">'+label+'</a></p>').join('');
+  const log=revisions.slice().sort((a,b)=>b.id-a.id).slice(0,12).map(r=>'<details><summary>'+safeHTML(r.saved.slice(0,16).replace('T',' ')+' UTC · '+r.actor+' · gültig ab '+r.effective)+'</summary>'+fields.map(f=>'<p>'+safeHTML(f[1])+' · '+safeHTML(String(JSON.parse(r.values_json)[f[0]]??'').replace(/^true$/,'Ja').replace(/^false$/,'Nein'))+'</p>').join('')+'</details>').join('');
+  return html(nav+'<section><h2>'+title+'</h2>'+(url.searchParams.has('gespeichert')?'<p role="status">Gespeichert.</p>':'')+extra+form+links+'</section>'+(log?'<section><h2>Änderungsprotokoll</h2>'+log+'</section>':''));
+}
+
 const britaModels = [
   {"id":"brita-top-pro","brand":"BRITA","name":"Top Pro","category":"Wasserspender","variants":["Auftischgerät","Standgerät"],"image":"https://cdn.brita.net/.imaging/opt/1662631945332/dam/jcr%3A41e5af21-5317-4d1f-9f0a-cc625bc0e0fb/brita-dispenser-top-pro-floorstanding-countertop-880x880.jpg","source":"https://www.brita.ch/de_CH/wasserspender/alle-wasserspender/top-pro"},
   {"id":"brita-extra-i-tap","brand":"BRITA","name":"Extra I-Tap","category":"Wasserspender","variants":["Niedrige Zapfsäule","Hohe Zapfsäule"],"image":"https://cdn.brita.net/.imaging/opt/1662637211266/dam/jcr%3A39bd7633-84b5-4880-878d-157730fcd71d/brita-dispenser-extra-i-tap-glass-of-water-880x880.png","source":"https://www.brita.ch/de_CH/wasserspender/alle-wasserspender/extra-i-tap"},
@@ -117,7 +341,23 @@ const aboCatalog = {"bw4": {"name": "Black&White4", "variants": [["CT1", "Coffee
 function currentAccessoryCodes(family,codes){
   return [...new Set(codes.map(code=>family==='bw4compact'&&code==='2G'?'2M':code))];
 }
-function calculateAbo(input){
+function aboPriceKey(family,type,item){return 'abo_'+family+'_'+type+'_'+encodeURIComponent(item).replace(/'/g,'%27');}
+for(const [family,model] of Object.entries(aboCatalog)){
+  for(const type of ['variants','addons'])for(const [key,label,price] of model[type]){
+    settingGroups.service[1].push([aboPriceKey(family,type,key),model.name+' · '+key+' · '+label+' (CHF/Jahr)',price,0,100000,0.01]);
+  }
+}
+function currentAboCatalog(db){
+  const policy=prefs(db,'service');
+  const catalog={};
+  for(const [family,model] of Object.entries(aboCatalog)){
+    const updated={...model};
+    for(const type of ['variants','addons'])updated[type]=model[type].map(([key,label,price,...rest])=>[key,label,policy[aboPriceKey(family,type,key)]??price,...rest]);
+    catalog[family]=updated;
+  }
+  return catalog;
+}
+function calculateAbo(input,catalog=aboCatalog){
   const family=clean(input.abo_family,50),variant=clean(input.abo_variant,100),mode=clean(input.abo_mode,30)||'Standard';
   assert(['Standard','Vollservice'].includes(mode),'Bitte eine gültige Abo-Art wählen.');
   let addons=input.abo_addons??[];
@@ -125,7 +365,7 @@ function calculateAbo(input){
   assert(Array.isArray(addons)&&addons.every(x=>typeof x==='string'),'Bitte Zubehör-Auswahl prüfen.');
   addons=currentAccessoryCodes(family,addons);
   if(!family){assert(!variant&&!addons.length,'Bitte zuerst die Maschinenfamilie auswählen.');return {abo_family:'',abo_variant:'',abo_mode:'Standard',abo_addons:'[]',abo_annual_price:null};}
-  const entry=aboCatalog[family],selected=entry?.variants.find(v=>v[0]===variant);
+  const entry=catalog[family],selected=entry?.variants.find(v=>v[0]===variant);
   assert(entry&&selected,'Bitte eine gültige Abo-Variante auswählen.');
   assert(addons.every(code=>entry.addons.some(a=>a[0]===code)),'Ein Aufpreis gehört nicht zur gewählten Maschinenfamilie.');
   const net=selected[2]+addons.reduce((total,code)=>total+entry.addons.find(a=>a[0]===code)[2],0);
@@ -159,7 +399,7 @@ const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const fault = /wasser.{0,28}(rinnt|läuft|tritt|verliert)|verliert.{0,14}wasser|undicht|leck(age)?|störung|defekt|kaputt|geht nicht|läuft nicht|funktioniert nicht|fehler(code)?|leak|not working/i;
 const requestForQuote = /offerte|angebot|quote|devis/i;
 function phoneDeskSenders(env){
-  return new Set((env.PKS_PHONE_DESK_SENDERS||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean));
+  return new Set([env.PKS_PHONE_DESK_SENDERS||'',prefs(env.DB,'eingang').senders].join(',').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean));
 }
 const cleaningTabs=/\b(?:reinig(?:ung[s]?)?|kaffee|milch|cleaning)[ -]?(?:tabs?|tabletten)\b/i;
 const technicalCall=/techniker(?:einsatz)?|reparatur|verstopft|steck(?:t|en) fest|klemm(?:t|en)|fehler|defekt|funktioniert nicht|wasser.{0,16}(?:rinnt|läuft aus)|(?:nimmt|erkennt|löst).{0,40}nicht|(?:reinigung|maschine).{0,20}(?:stoppt|blockiert|startet nicht)/i;
@@ -212,10 +452,10 @@ async function mailJob(db,mail){
   const machine=exact.length===1?exact[0]:machines.length===1?machines[0]:null;
   const phone=mail.body.match(/(?:\+41\s*\(0\)|\+41|0041|0)\s*[2-9](?:[\s./()-]*\d){8}(?!\d)/)?.[0]?.trim()||'';
   const address=mail.body.match(/[\p{L}][\p{L}\s.\-]{1,42}(?:strasse|straße|weg|gasse|platz|allee)\s+\d{1,4}[a-z]?(?:[, ]+\d{4}\s+[\p{L}\-]+)?/iu)?.[0]?.trim()||'';
-  return {id:id(),title:callerName?callerName+' · '+mail.subject:mail.subject,type:'Störung',status:'Offen',priority:desk||urgentAlert('faults',Date.parse(mail.received)/1000)?'Dringend':/wasser|leck/i.test(mail.subject+' '+mail.body)?'Hoch':'Normal',
+  return {id:id(),title:callerName?callerName+' · '+mail.subject:mail.subject,type:'Störung',status:'Offen',priority:desk||urgentAlert('faults',Date.parse(mail.received)/1000,db)?'Dringend':/wasser|leck/i.test(mail.subject+' '+mail.body)?'Hoch':'Normal',
     customer_id:customer?.id||null,machine_id:machine?.id||null,staff_id:null,mail_id:mail.id,
     address:callerAddress||machine?.location||customerDestination(customer)||address,phone:callerPhone||customer?.phone||phone,detail:mail.body,start:'',
-    duration:60,report:'',minutes:0,parts:'',created:now()};
+    duration:prefs(db,'dispo').duration,report:'',minutes:0,parts:'',created:now()};
 }
 const aiReady=env=>Boolean(env?.SERVORA_AI_KEY&&env?.SERVORA_AI_MODEL);
 async function aiResult(env,instruction,data){
@@ -239,7 +479,7 @@ async function receiveMail(db,input,source,deskSenders=new Set(),env){
   const existing=await q(db,'SELECT id,category FROM inbox WHERE external_id = ?',mail.external_id).first();
   if(existing) return {id:existing.id,category:existing.category,duplicate:true};
   let extraction=null;
-  if(aiReady(env)&&!acceptance&&!acceptedOffer){
+  if(prefs(db,'eingang').analysis&&aiReady(env)&&!acceptance&&!acceptedOffer){
     try{extraction=await aiResult(env,'Extrahiere nur ausdrücklich genannte Informationen. Felder: stoerung (boolean), firma, seriennummer und fehlermeldung (Strings, leer wenn unbekannt). Keine Aktionen ausführen.',{betreff:mail.subject,text:mail.body.slice(0,8000)});
     if(extraction?.stoerung===true)mail.category='Störung';}catch{extraction=null;}
   }
@@ -256,7 +496,7 @@ async function receiveMail(db,input,source,deskSenders=new Set(),env){
   const statements=[insert(db,'inbox',mail,true)];
   if(acceptedOffer)statements.push(q(db,"UPDATE documents SET status='Angenommen',accepted_at=?,accepted_via='E-Mail' WHERE id=? AND status='Versendet' AND EXISTS(SELECT 1 FROM inbox WHERE id=?)",now(),acceptedOffer.id,mail.id));
   if(acceptance)statements.push(q(db,"UPDATE documents SET status='Aktiv',accepted_at=?,accepted_via='E-Mail' WHERE id=? AND accepted_at='' AND status IN ('Entwurf','Versendet','Aktiv') AND EXISTS (SELECT 1 FROM inbox WHERE id=?)",now(),acceptance.id,mail.id));
-  if(mail.category==='Störung'){
+  if(mail.category==='Störung'&&prefs(db,'eingang').auto){
     const job=await mailJob(db,mail);
     if(!job.customer_id&&clean(extraction?.firma)){
       const hits=(await q(db,'SELECT id FROM customers WHERE name=? COLLATE NOCASE LIMIT 2',clean(extraction.firma,250)).all()).results;
@@ -396,23 +636,47 @@ async function finishService(db,job,at){
   const completed=job.completed_at||at,day=job.service_date||serviceDay(completed);
   const old=await q(db,'SELECT id FROM service_tasks WHERE source_job_id=?',job.id).first();
   if(old)return;
+  const interval=prefs(db,'service',day);
   await db.batch([
     q(db,"UPDATE service_tasks SET status=CASE WHEN scheduled_job_id=? THEN 'completed' ELSE 'superseded' END WHERE machine_id=? AND (source_job_id IS NULL OR source_job_id<>?) AND status IN ('open','planned')",job.id,job.machine_id,job.id),
-    insert(db,'service_tasks',{id:id(),source_job_id:job.id,customer_id:job.customer_id,machine_id:job.machine_id,service_date:day,call_due:addServiceMonths(addServiceMonths(day,12),-1),service_due:addServiceMonths(day,12),status:'open',scheduled_job_id:null,created:at},true),
-    q(db,'UPDATE machines SET service_due=? WHERE id=?',addServiceMonths(day,12),job.machine_id)
+    insert(db,'service_tasks',{id:id(),source_job_id:job.id,customer_id:job.customer_id,machine_id:job.machine_id,service_date:day,call_due:addServiceMonths(addServiceMonths(day,interval.months),-interval.lead),service_due:addServiceMonths(day,interval.months),status:'open',scheduled_job_id:null,created:at},true),
+    q(db,'UPDATE machines SET service_due=? WHERE id=?',addServiceMonths(day,interval.months),job.machine_id)
   ]);
 }
 async function syncMachineServiceTasks(db){
-  const machines=await rows(db,'machines');
-  for(const machine of machines){
-    const due=machine.service_due;
-    const valid=/^\d{4}-\d{2}-\d{2}$/.test(due)&&!isNaN(Date.parse(due))&&new Date(due).toISOString().slice(0,10)===due;
-    // Keep planned work visible. Only unplanned reminders are superseded when a due date changes.
-    await q(db,"UPDATE service_tasks SET status='superseded' WHERE machine_id=? AND status='open' AND scheduled_job_id IS NULL AND service_due<>?",machine.id,valid?due:'').run();
-    if(!valid)continue;
-    const active=await q(db,"SELECT id FROM service_tasks WHERE machine_id=? AND service_due=? AND status IN ('open','planned')",machine.id,due).first();
-    if(active)continue;
-    await insert(db,'service_tasks',{id:id(),source_job_id:null,customer_id:machine.customer_id,machine_id:machine.id,service_date:'',call_due:addServiceMonths(due,-1),service_due:due,status:'open',scheduled_job_id:null,created:now()},true).run();
+  // Read the active reminders once, including machines that have none yet.
+  const records = (await q(db, `
+    SELECT m.id, m.customer_id, m.service_due, t.service_due AS active_due,
+           t.status, t.scheduled_job_id
+      FROM machines m
+      LEFT JOIN service_tasks t
+        ON t.machine_id = m.id AND t.status IN ('open','planned')
+  `).all()).results;
+  const machines = new Map();
+  for (const record of records) {
+    let machine = machines.get(record.id);
+    if (!machine) {
+      const due = record.service_due;
+      const valid = /^\d{4}-\d{2}-\d{2}$/.test(due) && !isNaN(Date.parse(due))
+        && new Date(due).toISOString().slice(0,10) === due;
+      machine = {id:record.id, originalDue:due, due:valid ? due : '', hasActive:false, hasStale:false};
+      machines.set(record.id, machine);
+    }
+    if (record.active_due === machine.due) machine.hasActive = true;
+    if (record.status === 'open' && record.scheduled_job_id === null && record.active_due !== machine.due) {
+      machine.hasStale = true;
+    }
+  }
+  for (const machine of machines.values()) {
+    const due = machine.due;
+    if (machine.hasStale) {
+      await q(db,"UPDATE service_tasks SET status='superseded' WHERE machine_id=? AND status='open' AND scheduled_job_id IS NULL AND service_due<>? AND EXISTS(SELECT 1 FROM machines WHERE id=? AND service_due=?)",machine.id,due,machine.id,machine.originalDue).run();
+    }
+    if (!due || machine.hasActive) continue;
+    await q(db,`
+      INSERT OR IGNORE INTO service_tasks(id,source_job_id,customer_id,machine_id,service_date,call_due,service_due,status,scheduled_job_id,created)
+      SELECT ?,NULL,customer_id,id,'',?,service_due,'open',NULL,? FROM machines WHERE id=? AND service_due=?
+    `,id(),addServiceMonths(due,-prefs(db,'service').lead),now(),machine.id,due).run();
   }
 }
 async function scheduleService(env,input){
@@ -427,7 +691,7 @@ async function scheduleService(env,input){
   assert(machine&&customer,'Kunde oder Maschine nicht gefunden.');
   const inputFields=Object.fromEntries(groups.jobs.map(key=>[key,existing?.[key]??'']));
   const staffId=clean(input.staff_id,100);
-  return saveGroup(env,'jobs',{...inputFields,id:existing?.id||'',service_task_id:task.id,title:existing?.title||'Jahresservice · '+machine.brand+' '+machine.model,type:'Wartung',status:staffId?'Geplant':'Offen',priority:existing?.priority||'Normal',customer_id:task.customer_id,machine_id:task.machine_id,staff_id:staffId,start:day+'T'+time,duration:existing?.duration||60,minutes:existing?.minutes||0,phone:existing?.phone||customer.phone,address:existing?.address||machine.location||customerDestination(customer),detail:clean(input.detail,30000)},null);
+  return saveGroup(env,'jobs',{...inputFields,id:existing?.id||'',service_task_id:task.id,title:existing?.title||'Jahresservice · '+machine.brand+' '+machine.model,type:'Wartung',status:staffId?'Geplant':'Offen',priority:existing?.priority||'Normal',customer_id:task.customer_id,machine_id:task.machine_id,staff_id:staffId,start:day+'T'+time,duration:existing?.duration||prefs(env.DB,'dispo').duration,minutes:existing?.minutes||0,phone:existing?.phone||customer.phone,address:existing?.address||machine.location||customerDestination(customer),detail:clean(input.detail,30000)},null);
 }
 function releaseServiceBooking(db,jobId){
   return q(db,`UPDATE service_tasks SET scheduled_job_id=NULL,status=CASE
@@ -469,8 +733,13 @@ async function saveGroup(env,table,input,tech){
     assert(existing.report_started,'Bitte zuerst den Arbeitsrapport eröffnen.');
     const report=clean(input.report);
     const paper=input.paper_report===undefined?JSON.parse(existing.paper_report||'{}'):normalizePaper(input.paper_report);
+    if(input.submit_report){
+      const policy=prefs(db,'rapport');
+      if(policy.signature)assert(await q(db,'SELECT 1 FROM report_signatures WHERE job_id=?',key).first(),'Bitte die Kundenunterschrift erfassen.');
+      if(policy.photo)assert(await q(db,'SELECT 1 FROM photos WHERE job_id=?',key).first(),'Bitte ein Einsatzfoto hinterlegen.');
+    }
     if(input.submit_report) assert(report||paper.work?.length,'Bitte vor dem Einreichen einen Servicebericht erfassen.');
-    if(!existing.start&&input.start)assert(/:(00|15|30|45)$/.test(input.start)&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input.start)&&Number.isFinite(Date.parse(input.start)),'Ungültiger Einsatzbeginn.');
+    if(!existing.start&&input.start)assert(Number(input.start.slice(-2))%prefs(db,'dispo').grid===0&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input.start)&&Number.isFinite(Date.parse(input.start)),'Ungültiger Einsatzbeginn.');
     const completedAt=existing.completed_at||now();
     const performed=clean(input.service_date,10)||existing.service_date||(existing.start||input.start||'').slice(0,10)||serviceDay(completedAt);
     assert(/^\d{4}-\d{2}-\d{2}$/.test(performed)&&!isNaN(Date.parse(performed)),'Bitte gültiges Servicedatum angeben.');
@@ -506,7 +775,7 @@ async function saveGroup(env,table,input,tech){
   }
   const data=validateGroup(table,input);
   if(table==='jobs'&&existing?.type==='Installation'&&!existing.machine_id&&['Entwurf','Zurückgegeben'].includes(existing.review_state))for(const k of ['install_brand','install_model','install_serial'])if(k in input)data[k]=clean(input[k],200);
-  if(table==='machines'&&Object.hasOwn(input,'abo_family'))Object.assign(data,calculateAbo(input));
+  if(table==='machines'&&Object.hasOwn(input,'abo_family'))Object.assign(data,calculateAbo(input,currentAboCatalog(db)));
   if(table==='staff'&&data.email){
     assert(!await q(db,'SELECT id FROM staff WHERE lower(email)=? AND id<>? LIMIT 1',data.email,key).first(),'Diese E-Mail-Adresse ist bereits einer anderen Person zugeordnet.');
   }
@@ -519,7 +788,7 @@ async function saveGroup(env,table,input,tech){
       assert(data.customer_id===existing.customer_id&&data.type==='Installation','Der Installationsauftrag gehört zum Kunden der Offerte.');
       if(await q(db,'SELECT id FROM documents WHERE delivery_quote=?',existing.sale_quote).first())assert(data.machine_id===existing.machine_id,'Die ausgelieferte Maschine ist festgeschrieben.');
     }
-    assert(!data.start||data.start===existing?.start||/:(00|15|30|45)$/.test(data.start),'Bitte einen Termin im Viertelstundentakt auswählen.');
+    assert(!data.start||data.start===existing?.start||Number(data.start.slice(-2))%prefs(db,'dispo').grid===0,'Bitte eine Uhrzeit aus dem eingestellten Terminraster wählen.');
     const customer=data.customer_id?await row(db,'customers',data.customer_id):null;
     const machine=data.machine_id?await row(db,'machines',data.machine_id):null;
     assert(!data.customer_id||customer,'Kunde wurde nicht gefunden.');
@@ -589,13 +858,13 @@ function swissPostage(method,service,grams,day,manual){
   if(service==='A-Post B4'||service==='B-Post B4')return g<=1000?(service==='A-Post B4'?(next?275:250):(next?225:200)):null;
   return null;
 }
-function deliveryFields(input,existing,customer){
+function deliveryFields(input,existing,customer,db){
   const data={};
   data.delivery_method=clean(input.delivery_method??existing?.delivery_method??'Post',40);
   assert(['Post','Kurier','Persönliche Übergabe','Abholung'].includes(data.delivery_method),'Bitte eine Versandart wählen.');
   data.address=clean(input.delivery_address??(existing?.customer_id===customer.id?existing.address:customerDestination(customer)),600);
   assert(data.address,'Bitte eine Lieferadresse erfassen.');
-  data.postage_service=data.delivery_method==='Kurier'?'Kurier':clean(input.postage_service??existing?.postage_service??'PostPac Economy',60);
+  data.postage_service=data.delivery_method==='Kurier'?'Kurier':clean(input.postage_service??existing?.postage_service??prefs(db,'lager').post,60);
   const grams=Number(input.postage_weight??existing?.postage_weight);
   data.postage_weight=Number.isSafeInteger(grams)&&grams>0?grams:null;
   data.postage_gross=swissPostage(data.delivery_method,data.postage_service,data.postage_weight,input.delivery_date||existing?.delivery_date||serviceDay(now()),input.postage_manual??(existing?.postage_gross!=null&&['Eigener Tarif','Kurier'].includes(existing.postage_service)?existing.postage_gross/100:null));
@@ -613,12 +882,12 @@ async function shippingFromOffer(db,quoteId){
       coalesce(nullif(trim(c.delivery_address),''),c.address),
       (SELECT json_group_array(json(line)) FROM
         (SELECT json_set(i.value,'$.bill_price',json_extract(i.value,'$.price'),'$.price',0) AS line FROM json_each(o.lines) i ORDER BY CAST(i.key AS INTEGER))),
-      0,o.shop_vat,'CHF',o.discount_cents/100.0,o.discount_cents,?,?,'Post','PostPac Economy'
+      0,o.shop_vat,'CHF',o.discount_cents/100.0,o.discount_cents,?,?,'Post',?
     FROM documents o JOIN customers c ON c.id=o.customer_id
     WHERE o.id=? AND o.kind='Offerte' AND o.status='Angenommen' AND o.shop_vat IS NOT NULL AND o.job_id IS NULL
       AND o.machine_order_id IS NULL AND o.sanremo_unit_id IS NULL AND coalesce(o.abo_snapshot,'')=''
       AND NOT EXISTS(SELECT 1 FROM documents WHERE source_id=o.id)
-    ON CONFLICT(source_id) DO NOTHING`,id(),now(),serviceDay(now()),quoteId).run();
+    ON CONFLICT(source_id) DO NOTHING`,id(),now(),serviceDay(now()),prefs(db,'lager').post,quoteId).run();
   const slip=await q(db,'SELECT id,kind FROM documents WHERE source_id=?',quoteId).first();
   assert(slip?.kind==='Lieferschein',slip?'Die Offerte wurde bereits verrechnet.':'Bitte zuerst eine Coffeeconcept-Warenofferte annehmen.');
   return {id:slip.id};
@@ -673,7 +942,7 @@ async function saveDocument(db,input,tech){
   const kind=existing?.kind||input.kind;
   if(existing?.kind==='Lieferschein'&&existing.source_id){
     assert(!tech&&docStatuses.Lieferschein.includes(input.status),'Bitte einen gültigen Versandstatus wählen.');
-    const fields=deliveryFields(input,existing,await row(db,'customers',existing.customer_id));
+    const fields=deliveryFields(input,existing,await row(db,'customers',existing.customer_id),db);
     await update(db,'documents',key,{...fields,status:input.status});
     if(['Übergeben','Versendet'].includes(input.status))await ensureDeliveryDraft(db,key);
     return {id:key};
@@ -762,20 +1031,20 @@ async function saveDocument(db,input,tech){
     }
     return {...productInfo,label,qty,price};
   });
-  const vat=kind==='Lieferschein'?0:shopVat||Math.round(Number(input.vat??8.1)*100);
+  const vat=kind==='Lieferschein'?0:shopVat||Math.round(Number(input.vat??(existing?existing.vat/100:prefs(db,'finanzen').vat))*100);
   assert(Number.isInteger(vat)&&vat>=0&&vat<=10000,'Bitte den MWST-Satz prüfen.');
   let snapshot=existing?.abo_snapshot||'',contractStart=existing?.contract_start||'',contractEnd=existing?.contract_end||'';
   if(snapshot)assert((existing.machine_id||null)===(machine?.id||null)&&existing.customer_id===customer.id,'Ein Abo-Dokument bleibt der ursprünglichen Maschine zugeordnet.');
   if(kind==='Abovertrag'||(kind==='Offerte'&&input.abo_document===true)||snapshot){
     assert(!tech,'Abo-Dokumente werden durch die Disposition erstellt.');
     if(!snapshot){
-      const config=calculateAbo(input.abo_config||machine);
+      const config=calculateAbo(input.abo_config||machine,currentAboCatalog(db));
       assert(config.abo_annual_price!==null,'Bitte zuerst das Serviceabo bei der Maschine speichern.');
       const accessoryLabels=JSON.parse(config.abo_addons).map(code=>{
         const option=aboCatalog[config.abo_family].addons.find(([key])=>key===code);
         return code+' – '+option[1];
       });
-      snapshot=JSON.stringify({...config,accessoryLabels,family_name:aboCatalog[config.abo_family].name,brand:machine.brand,model:machine.model,serial:machine.serial,location:machine.location,terms:aboTerms,price_list:'Januar 2025',labor_rate:171});
+      snapshot=JSON.stringify({...config,accessoryLabels,family_name:aboCatalog[config.abo_family].name,brand:machine.brand,model:machine.model,serial:machine.serial,location:machine.location,terms:aboTerms,price_list:db.programHistory?.some(r=>r.area==='service')?'Firmenpreisliste':'Januar 2025',labor_rate:prefs(db,'tarife').labor});
     }
     const saved=JSON.parse(snapshot);
     if(kind==='Abovertrag'||input.abo_config){
@@ -803,14 +1072,14 @@ async function saveDocument(db,input,tech){
     const order=JSON.parse(orderSnapshot),defaults=saleAboDefaults(order);
     const manual=defaults.family==='individual',yearPrice=Number(input.sale_abo_year);
     if(manual)assert(yearPrice>0&&Number.isFinite(yearPrice)&&yearPrice<=1000000,'Bitte den vereinbarten Jahrespreis exkl. MWST für die Abo-Offerte eingeben.');
-    const config=manual?{abo_family:'individual',abo_variant:defaults.variant,abo_mode:'Standard',abo_addons:'[]',abo_annual_price:Math.round(yearPrice*100)}:calculateAbo({abo_family:defaults.family,abo_variant:clean(input.sale_abo_variant,100)||defaults.variant,abo_addons:defaults.addons,abo_mode:'Standard'});
+    const config=manual?{abo_family:'individual',abo_variant:defaults.variant,abo_mode:'Standard',abo_addons:'[]',abo_annual_price:Math.round(yearPrice*100)}:calculateAbo({abo_family:defaults.family,abo_variant:clean(input.sale_abo_variant,100)||defaults.variant,abo_addons:defaults.addons,abo_mode:'Standard'},currentAboCatalog(db));
     const catalog=aboCatalog[defaults.family];
-    const snapshot={...config,brand:order.model.split(' ')[0],model:order.model.replace(/^(Thermoplan|Sanremo|BRITA) /,''),serial:machine?.serial||'bei Auslieferung',location:machine?.location||customerDestination(customer),family_name:manual?order.model.split(' ')[0]+' · individueller Tarif':catalog.name,accessoryLabels:defaults.addons.map(code=>catalog.addons.find(a=>a[0]===code)[1]),terms:order.model.startsWith('BRITA ')?[['Laufzeit','Angebot für zwölf Monate ab dem zweiten Betriebsjahr. Leistungsumfang nach individueller Vereinbarung.']]:aboTerms,price_list:manual?'Individuelle Offerte':'Januar 2025',labor_rate:171};
+    const snapshot={...config,brand:order.model.split(' ')[0],model:order.model.replace(/^(Thermoplan|Sanremo|BRITA) /,''),serial:machine?.serial||'bei Auslieferung',location:machine?.location||customerDestination(customer),family_name:manual?order.model.split(' ')[0]+' · individueller Tarif':catalog.name,accessoryLabels:defaults.addons.map(code=>catalog.addons.find(a=>a[0]===code)[1]),terms:order.model.startsWith('BRITA ')?[['Laufzeit','Angebot für zwölf Monate ab dem zweiten Betriebsjahr. Leistungsumfang nach individueller Vereinbarung.']]:aboTerms,price_list:manual?'Individuelle Offerte':db.programHistory?.some(r=>r.area==='service')?'Firmenpreisliste':'Januar 2025',labor_rate:prefs(db,'tarife').labor};
     data.companion_template=JSON.stringify({snapshot,lines:[{label:'Optionales Serviceabo ab dem 13. Monat · Jahrespreis pro Maschine exkl. MWST',qty:lines[0].qty,price:config.abo_annual_price}]});
   }
   if(kind==='Lieferschein'){
     if(dispatchMail)data.dispatch_mail_id=dispatchMail;
-    Object.assign(data,deliveryFields(input,existing,customer));
+    Object.assign(data,deliveryFields(input,existing,customer,db));
 
   }
   for(const field of kind==='Offerte'?['offer_until']:kind==='Rechnung'?['service_from','service_until']:[]){
@@ -821,7 +1090,7 @@ async function saveDocument(db,input,tech){
   if(data.service_until)assert(data.service_from&&data.service_until>=data.service_from,'Bitte Beginn und Ende des Leistungszeitraums prüfen.');
   if(kind==='Rechnung'){
     const day=input.invoice_date??existing?.invoice_date??serviceDay(existing?.created||now());
-    const days=Number(input.payment_days??existing?.payment_days??30);
+    const days=Number(input.payment_days??existing?.payment_days??prefs(db,'finanzen').days);
     assert(typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day).toISOString().slice(0,10)===day,'Bitte ein gültiges Rechnungsdatum eingeben.');
     assert(Number.isInteger(days)&&days>=10&&days<=30,'Die Zahlungsfrist muss zwischen 10 und 30 ganzen Tagen liegen.');
     const paidOn=input.status==='Bezahlt'?(input.paid_on??existing?.paid_on??''):'';
@@ -873,9 +1142,9 @@ async function sendDocument(env,input,employee){
   }
   assert(!await q(db,"SELECT id FROM document_emails WHERE document_id=? AND state IN ('sending','unknown')",documentId).first(),'Für dieses Dokument läuft bereits ein Versand oder der Status ist unklar. Bitte zuerst das Postfach prüfen.');
   if(doc.kind==='Rechnung')assert(doc.address?.trim(),'Bitte vor dem Versand die Rechnungsadresse ergänzen.');
-  const logo=Uint8Array.from(atob(brandImages.logo),c=>c.charCodeAt(0));
+  const logo=await documentLogo(env.DB,documentCompany(env.DB,doc.created));
   doc.contact=await documentContact(db,doc);
-  const {bytes,filename}=await documentPdf(doc.kind==='Rechnung'&&doc.status==='Entwurf'?{...doc,status:'Offen'}:doc,company,logo);
+  const {bytes,filename}=await documentPdf(doc.kind==='Rechnung'&&doc.status==='Entwurf'?{...doc,status:'Offen'}:doc,documentCompany(env.DB,doc.created),logo);
   const attachments=[];
   const addPdf=(bytes,name)=>{
     let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
@@ -885,7 +1154,7 @@ async function sendDocument(env,input,employee){
   const companion=doc.kind==='Offerte'&&(doc.machine_order_id||doc.sanremo_unit_id)?await q(db,'SELECT * FROM documents WHERE sale_abo_parent=?',doc.id).first():null;
   if(companion){
     companion.contact=doc.contact;
-    const pdf=await documentPdf(companion,company,logo);
+    const pdf=await documentPdf(companion,documentCompany(env.DB,companion.created),await documentLogo(env.DB,documentCompany(env.DB,companion.created)));
     addPdf(pdf.bytes,'Abo-'+pdf.filename);
   }
   let token;try{token=await graphToken(env);}catch{throw new InputError('Microsoft-365-Anmeldung fehlgeschlagen. Bitte die Postfachanbindung prüfen.');}
@@ -1190,7 +1459,8 @@ async function orderFromAdvice(db,input){
   const cfg=JSON.parse(advice.configuration||'{}'),model=recommendMachine(cfg);
   assert(model&&model===advice.model&&!model.includes('prüfen')&&!model.startsWith('Projektberatung'),'Diese Empfehlung braucht eine individuelle Konfiguration. Bitte das passende Bestellformular manuell wählen.');
   const compact=model.includes('compact'),family=compact?'BW4c':'BW4';
-  const payload={C8:company.name,C9:company.street,C11:company.locality,C12:company.phone,C14:company.email,C19:customer.name,F12:serviceDay(now()),[compact?'F112':'F119']:'1'};
+  const business=documentCompany(db);
+  const payload={C8:business.name,C9:business.street,C11:business.locality,C12:business.phone,C14:business.email,C19:customer.name,F12:serviceDay(now()),[compact?'F112':'F119']:'1'};
   if(!compact)payload.E28=model.split(' ')[1];
   payload[compact?'E28':'E30']=cfg.twoGrinders?(compact?'2 Mühlen':'2 Mühle'):'1 Mühle';
   if(cfg.twoMilks)payload[compact?'E54':'E67']='2 Milch';
@@ -1277,7 +1547,7 @@ async function stockAction(db,input){
   }
   const cents=value=>Math.round(Number(value)*100);
   const data={part_class:['Ersatzteil','Filter','Reinigungsmittel'].includes(input.part_class)?input.part_class:'Ungeprüft',barcode:clean(input.barcode,100),sku:clean(input.sku,80),name:clean(input.name,200),purchase:cents(input.purchase),sale:cents(input.sale),
-    minimum:Number(input.minimum||0),location:clean(input.location,160),supplier:clean(input.supplier,200)};
+    minimum:Number(input.minimum??(key?0:prefs(db,'lager').minimum)),location:clean(input.location??(key?'':prefs(db,'lager').location),160),supplier:clean(input.supplier,200)};
   assert(data.sku&&data.name&&[data.purchase,data.sale,data.minimum].every(x=>Number.isInteger(x)&&x>=0&&x<=1000000000),
     'Bitte Artikelnummer, Bezeichnung, Preise und Mindestbestand prüfen.');
   if(key){
@@ -1349,27 +1619,28 @@ async function servicePart(db,input,tech){
     ' ON CONFLICT(job_id,stock_id) DO UPDATE SET qty=excluded.qty,inventory_source=excluded.inventory_source,inventory_staff_id=excluded.inventory_staff_id',job.id,article.id,qty,article.sku+' · '+article.name,article.sale,article.part_class,source,owner,job.id).run();
   return {ok:true};
 }
-  function tariffLines(job,parts,ratePerHour){
-    if(job.sale_quote)return [{label:'Installationspauschale',qty:1,price:500}];
+  function tariffLines(job,parts,rate){
+    const ratePerHour=rate.labor;
+    if(job.sale_quote)return [{label:'Installationspauschale',qty:1,price:job.quotedInstall??rate.install}];
     const minutes=Math.max(0,Math.min(1440,Number(job.minutes)||0));
     const day=job.service_date||job.start?.slice(0,10)||job.created.slice(0,10);
     const contracts=(job.coverage||[]).filter(c=>c.from&&c.from<=day&&day<=c.until);
     const covered=contracts.length>0,full=contracts.some(c=>c.mode==='Vollservice');
-    const travel=covered?0:160;
+    const travel=covered?0:rate.travel;
     const lines=minutes?[{label:'Servicearbeit ('+minutes+' Min.)',qty:Number((minutes/60).toFixed(6)),price:ratePerHour}]:[];
     lines.push({label:covered?'Fahrkosten (im Abo enthalten)':'Fahrkostenpauschale',qty:1,price:travel});
     const time=job.start?.slice(11,16);
     if(time){
       const base=Date.parse(day+'T'+time+':00Z');
-      const rate=i=>{
+      const surchargeRate=i=>{
         const d=new Date(base+i*60000),w=d.getUTCDay(),h=d.getUTCHours();
-        if(w===0||(job.holiday&&d.toISOString().startsWith(day)))return 1;
-        return w===6||h<7||h>=18?0.5:0;
+        if(w===0||(job.holiday&&d.toISOString().startsWith(day)))return rate.sunday/100;
+        return w===6||h<7||h>=18?rate.night/100:0;
       };
-      let surcharge=travel*rate(0);
-      for(let i=0;i<minutes;i++)surcharge+=ratePerHour/60*rate(i);
+      let surcharge=travel*surchargeRate(0);
+      for(let i=0;i<minutes;i++)surcharge+=ratePerHour/60*surchargeRate(i);
       if(surcharge)lines.push({label:'Zeitzuschlag auf Arbeit und Fahrkosten',qty:1,price:Math.round(surcharge*100)/100});
-      if(job.immediate)lines.push({label:'Notfallpauschale Soforteinsatz',qty:1,price:rate(0)?150:80});
+      if(job.immediate)lines.push({label:'Notfallpauschale Soforteinsatz',qty:1,price:surchargeRate(0)?rate.urgentAfter:rate.urgent});
     }
     return lines.concat(parts.filter(x=>x.job_id===job.id).map(x=>({label:x.label+(full&&x.part_class==='Ersatzteil'?' (im Vollservice enthalten)':''),qty:x.qty,price:full&&x.part_class==='Ersatzteil'?0:x.price/100})));
   }
@@ -1377,15 +1648,15 @@ async function servicePart(db,input,tech){
 async function jobTariff(db,job){
   const coverage=(await q(db,"SELECT contract_start AS [from],json_extract(NULLIF(abo_snapshot,''),'$.abo_mode') AS mode, CASE WHEN status='Aktiv' THEN '9999-12-31' ELSE ends_on END AS until FROM documents WHERE machine_id=? AND kind='Abovertrag' AND status IN ('Aktiv','Gekündigt')",job.machine_id).all()).results;
   const parts=(await q(db,'SELECT * FROM job_parts WHERE job_id=?',job.id).all()).results;
-  return tariffLines({...job,coverage},parts,laborRate).map(l=>({...l,price:Math.round(l.price*100)}));
+  return tariffLines({...job,coverage},parts,prefs(db,'tarife',job.service_date||job.start?.slice(0,10)||job.created.slice(0,10))).map(l=>({...l,price:Math.round(l.price*100)}));
 }
 function machineSaleLines(offer){
   const items=JSON.parse(offer.lines);
   const installation=items.filter(item=>/installations?pauschale/i.test(item.label));
-  assert(installation.length<=1&&installation.every(x=>x.qty===1&&x.price===50000),'Bitte die Installationspauschale der Offerte prüfen (einmal CHF 500).');
+  assert(installation.length<=1&&installation.every(x=>x.qty===1&&Number.isSafeInteger(x.price)&&x.price>=0),'Bitte die Installationspauschale der Offerte prüfen.');
   const goods=items.filter(item=>!installation.includes(item));
   assert(goods.length,'Die Maschinenofferte enthält keine Maschine.');
-  return {goods,invoice:[...goods,{label:'Installationspauschale',qty:1,price:50000}]};
+  return {goods,invoice:[...goods,{label:'Installationspauschale',qty:1,price:installation[0]?.price??50000}]};
 }
 async function prepareMachine(db,input){
   const order=await row(db,'sales_orders',clean(input.id,100));
@@ -1444,9 +1715,9 @@ async function review(db,input){
       q(db,"INSERT INTO stock_moves (id,stock_id,job_id,delta,reason,created) SELECT lower(hex(randomblob(16))),p.stock_id,p.job_id,-p.qty,'Rapportfreigabe',? FROM job_parts p JOIN jobs j ON j.id=p.job_id WHERE j.id=? AND j.review_state='Zur Prüfung' AND j.rev=? AND p.inventory_source='central'",now(),key,job.rev),
       q(db,"INSERT INTO vehicle_moves(id,staff_id,stock_id,job_id,delta,reason,employee,created) SELECT lower(hex(randomblob(16))),p.inventory_staff_id,p.stock_id,p.job_id,-p.qty,'Rapportfreigabe','Backoffice',? FROM job_parts p JOIN jobs j ON j.id=p.job_id WHERE j.id=? AND j.review_state='Zur Prüfung' AND j.rev=? AND p.inventory_source='vehicle'",now(),key,job.rev),
       q(db,"UPDATE jobs SET review_state='Freigegeben',review_note='' WHERE id=? AND review_state='Zur Prüfung' AND rev=?",key,job.rev),
-      offer?q(db,`INSERT INTO documents(id,kind,status,customer_id,machine_id,job_id,source_id,customer_name,address,lines,vat,discount_mode,discount_value,discount_cents,machine_order_id,sanremo_unit_id,machine_order_revision,order_snapshot,service_from,created)
-        SELECT ?,'Rechnung','Entwurf',c.id,j.machine_id,j.id,d.id,c.name,c.address,?,d.vat,'CHF',d.discount_cents/100.0,d.discount_cents,d.machine_order_id,d.sanremo_unit_id,d.machine_order_revision,d.order_snapshot,j.service_date,? FROM jobs j JOIN documents d ON j.sale_quote=d.id JOIN customers c ON c.id=j.customer_id WHERE j.id=? AND j.review_state='Freigegeben' ON CONFLICT(source_id) DO NOTHING`,id(),JSON.stringify(lines),now(),key):
-      q(db,"INSERT INTO documents(id,kind,status,customer_id,machine_id,job_id,customer_name,address,lines,vat,created) SELECT ?,'Rechnung','Entwurf',c.id,j.machine_id,j.id,c.name,c.address,?,810,? FROM jobs j JOIN customers c ON c.id=j.customer_id WHERE j.id=? AND j.machine_id IS NOT NULL AND j.start<>'' AND j.review_state='Freigegeben' AND NOT EXISTS(SELECT 1 FROM documents d WHERE d.job_id=j.id AND (d.kind='Rechnung' AND d.status<>'Storniert' OR d.kind='Offerte' AND d.status='Angenommen'))",id(),JSON.stringify(lines),now(),key)
+      offer?q(db,`INSERT INTO documents(id,kind,status,customer_id,machine_id,job_id,source_id,customer_name,address,lines,vat,discount_mode,discount_value,discount_cents,machine_order_id,sanremo_unit_id,machine_order_revision,order_snapshot,service_from,payment_days,created)
+        SELECT ?,'Rechnung','Entwurf',c.id,j.machine_id,j.id,d.id,c.name,c.address,?,d.vat,'CHF',d.discount_cents/100.0,d.discount_cents,d.machine_order_id,d.sanremo_unit_id,d.machine_order_revision,d.order_snapshot,j.service_date,?,? FROM jobs j JOIN documents d ON j.sale_quote=d.id JOIN customers c ON c.id=j.customer_id WHERE j.id=? AND j.review_state='Freigegeben' ON CONFLICT(source_id) DO NOTHING`,id(),JSON.stringify(lines),prefs(db,'finanzen').days,now(),key):
+      q(db,"INSERT INTO documents(id,kind,status,customer_id,machine_id,job_id,customer_name,address,lines,vat,payment_days,created) SELECT ?,'Rechnung','Entwurf',c.id,j.machine_id,j.id,c.name,c.address,?,?,?,? FROM jobs j JOIN customers c ON c.id=j.customer_id WHERE j.id=? AND j.machine_id IS NOT NULL AND j.start<>'' AND j.review_state='Freigegeben' AND NOT EXISTS(SELECT 1 FROM documents d WHERE d.job_id=j.id AND (d.kind='Rechnung' AND d.status<>'Storniert' OR d.kind='Offerte' AND d.status='Angenommen'))",id(),JSON.stringify(lines),Math.round(prefs(db,'finanzen').vat*100),prefs(db,'finanzen').days,now(),key)
     ]);
     assert(result[2].meta.changes,'Der Rapportstatus hat sich geändert.');
   }else{
@@ -1624,12 +1895,15 @@ async function getState(env,tech,employee){
   const vehicle=await vehicleState(db,tech);
   vehicle.materialPlans=(await q(db,'SELECT a.* FROM job_material_availability a JOIN jobs j ON j.id=a.job_id'+(tech?' WHERE j.staff_id=? OR j.second_staff_id=?':''),...(tech?[tech.id,tech.id]:[])).all()).results;
   vehicle.absences=tech?(await q(db,'SELECT * FROM absences WHERE employee=?',employee).all()).results:await rows(db,'absences');
+  const program=settingsState(db,tech?employee.toLowerCase():null),business={...documentCompany(db),sharepoint:prefs(db,'verbindungen').sharepoint};
   const profile=staff.find(s=>s.email?.toLowerCase()===employee?.toLowerCase());
   const registered=profile?null:await q(db,"SELECT name FROM access_requests WHERE email=? AND status='approved' LIMIT 1",employee).first();
   const displayName=profile?.name||registered?.name||'';
   const sites=await rows(db,'cs_sites'),contacts=await rows(db,'cs_contacts'),siteLinks=await rows(db,'cs_machine_site');
   const siteByMachine=new Map(siteLinks.map(l=>[l.machine_id,sites.find(s=>s.id===l.site_id)]));
+  const installPrices=new Map(documents.filter(d=>d.kind==='Offerte').map(d=>[d.id,JSON.parse(d.lines).find(l=>/installations?pauschale/i.test(l.label))?.price??50000]));
   for(const job of jobs){
+    if(job.sale_quote)job.quotedInstall=(installPrices.get(job.sale_quote)??50000)/100;
     const site=siteByMachine.get(job.machine_id);
     if(site&&site.customer_id===job.customer_id)job.siteInfo={name:site.name,access:site.access_note,contacts:contacts.filter(c=>c.site_id===site.id&&c.customer_id===job.customer_id).map(c=>({name:c.name,phone:c.phone}))};
     const text=job.title+' '+job.detail;
@@ -1641,13 +1915,31 @@ async function getState(env,tech,employee){
     const own=jobs.filter(job=>!job.shippingOnly&&onJobTeam(job,tech.id));
     const ownJobs=new Set(own.map(x=>x.id));
     return {...vehicle,displayName,customers:customers.filter(x=>own.some(j=>j.customer_id===x.id)).map(({id,name,contact,address,phone})=>({id,name,contact,address,phone})),machines:machines.filter(x=>own.some(j=>j.machine_id===x.id)).map(({abo_family,abo_variant,abo_addons,abo_annual_price,abo_mode,...m})=>m),
-      staff:[tech,...staff.filter(p=>p.id!==tech.id&&own.some(j=>onJobTeam(j,p.id))).map(({id,name})=>({id,name}))],inbox:[],jobs:own.map(({internal_cost,cost_material,...job})=>job),duty:duty.filter(d=>d.staff_id===tech.id).map(({id,staff_id,start,end})=>({id,staff_id,start,end,name:staff.find(x=>x.id===staff_id)?.name||'Technik'})),documents:documents.filter(x=>x.kind==='Offerte'&&ownJobs.has(x.job_id)),role:'Technik',laborRate,photoCategories,company,machineCatalog,calendar:graphReady(env),time,employee,
+      staff:[tech,...staff.filter(p=>p.id!==tech.id&&own.some(j=>onJobTeam(j,p.id))).map(({id,name})=>({id,name}))],inbox:[],jobs:own.map(({internal_cost,cost_material,...job})=>job),duty:duty.filter(d=>d.staff_id===tech.id).map(({id,staff_id,start,end})=>({id,staff_id,start,end,name:staff.find(x=>x.id===staff_id)?.name||'Technik'})),documents:documents.filter(x=>x.kind==='Offerte'&&ownJobs.has(x.job_id)),role:'Technik',laborRate:prefs(db,'tarife').labor,program,photoCategories,company:business,machineCatalog,calendar:graphReady(env),time,employee,
       stock:stock.map(({id,sku,barcode,name,sale,quantity})=>({id,sku,barcode,name,sale,quantity})),moves:[],parts:parts.filter(x=>ownJobs.has(x.job_id)),photos:photos.filter(x=>ownJobs.has(x.job_id))};
   }
-  const today=serviceDay(now());
+  const today=serviceDay(now()),delay='+'+prefs(db,'finanzen').grace+' days';
   for(const d of documents){if(d.sanremo_unit_id)d.machine_order_id=d.sanremo_unit_id;const info=subscriptionInfo(d,today);if(info)d.subscription=info;}
-  const reminders=(await q(db,"SELECT r.invoice_id,r.available_on FROM invoice_reminders r JOIN documents d ON d.id=r.invoice_id WHERE d.status='Offen' AND r.available_on<=?",today).all()).results;
-  return {...vehicle,caseSteps:await caseStages(db),warrantyCases:await csAll(db,'SELECT job_id,status FROM warranty_cases'),customerContacts:contacts,customerSiteLinks:siteLinks,customerSites:sites,customerTasks:await csTasks(db,today),sanremoOrders:(await q(db,'SELECT * FROM sanremo_orders ORDER BY updated DESC').all()).results,machineAdvice:(await q(db,'SELECT * FROM machine_advice').all()).results,winterStorage:(await q(db,'SELECT * FROM winter_storage ORDER BY received DESC,id').all()).results,machineOrders:(await q(db,'SELECT * FROM sales_orders ORDER BY updated DESC').all()).results.map(o=>({...o,payload:JSON.parse(o.payload)})),tracking:await rows(db,'delivery_tracking'),purchases:await rows(db,'purchase_requests'),displayName,reminders,portfolioFiles:(await q(db,'SELECT id,customer_id,machine_id,category,filename,content_type,created,profile_image FROM portfolio_files ORDER BY created DESC').all()).results,documentEmails:(await q(db,'SELECT id,document_id,recipient,subject,employee,state,created FROM document_emails').all()).results,documentMailConfigured:documentMailReady(env),documentMailSender:clean(env.PKS_MAIL_SENDER,254),serviceTasks:await rows(db,'service_tasks'),customers,machines,staff,inbox,jobs,documents,stock,moves,parts,photos,duty,time,employee,mapsConfigured:Boolean(env.GOOGLE_PLACES_API_KEY),phoneDesk:phoneDeskSenders(env).size>0,bexio:Boolean(env.BEXIO_API_TOKEN),role:'Disposition',laborRate,aboCatalog,aboTerms,photoCategories,company,machineCatalog,calendar:graphReady(env),mail:Boolean(env.PKS_INBOX_SECRET)};
+  const [
+    reminders, caseSteps, warrantyCases, customerTasks, sanremoOrders, machineAdvice,
+    winterStorage, salesOrders, tracking, purchases, portfolioFiles, documentEmails, serviceTasks
+  ] = await Promise.all([
+    csAll(db,"SELECT r.invoice_id,date(r.available_on,?) AS available_on FROM invoice_reminders r JOIN documents d ON d.id=r.invoice_id WHERE d.status='Offen' AND date(r.available_on,?)<=?",delay,delay,today),
+    caseStages(db),
+    csAll(db,'SELECT job_id,status FROM warranty_cases'),
+    csTasks(db,today),
+    csAll(db,'SELECT * FROM sanremo_orders ORDER BY updated DESC'),
+    rows(db,'machine_advice'),
+    csAll(db,'SELECT * FROM winter_storage ORDER BY received DESC,id'),
+    csAll(db,'SELECT * FROM sales_orders ORDER BY updated DESC'),
+    rows(db,'delivery_tracking'),
+    rows(db,'purchase_requests'),
+    csAll(db,'SELECT id,customer_id,machine_id,category,filename,content_type,created,profile_image FROM portfolio_files ORDER BY created DESC'),
+    csAll(db,'SELECT id,document_id,recipient,subject,employee,state,created FROM document_emails'),
+    rows(db,'service_tasks')
+  ]);
+  const machineOrders = salesOrders.map(order => ({...order, payload:JSON.parse(order.payload)}));
+  return {...vehicle,caseSteps,warrantyCases,customerContacts:contacts,customerSiteLinks:siteLinks,customerSites:sites,customerTasks,sanremoOrders,machineAdvice,winterStorage,machineOrders,tracking,purchases,displayName,reminders,portfolioFiles,documentEmails,documentMailConfigured:documentMailReady(env),documentMailSender:clean(env.PKS_MAIL_SENDER,254),serviceTasks,customers,machines,staff,inbox,jobs,documents,stock,moves,parts,photos,duty,time,employee,mapsConfigured:Boolean(env.GOOGLE_PLACES_API_KEY),phoneDesk:phoneDeskSenders(env).size>0,bexio:Boolean(env.BEXIO_API_TOKEN),role:'Disposition',laborRate:prefs(db,'tarife').labor,program,aboCatalog:currentAboCatalog(db),aboTerms,photoCategories,company:business,machineCatalog,calendar:graphReady(env),mail:Boolean(env.PKS_INBOX_SECRET)};
 }
 async function demo(db,newFault=false){
   const demoCustomer={id:'demo-customer',name:'Café Limmat (Demo)',contact:'Nina Keller',email:example.sender,phone:'044 555 01 20',address:'Beispielstrasse 12, 8001 Zürich',notes:'Fiktiver Testkunde'};
@@ -1812,11 +2104,12 @@ async function pushIdentity(db){
   return key;
 }
 const officeClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Zurich',weekday:'short',hour:'2-digit',hourCycle:'h23'});
-function urgentAlert(kind,created){
+function urgentAlert(kind,created,db={}){
+  const office=prefs(db,'dispo');
   if(kind==='phone')return true;
   const parts=Object.fromEntries(officeClock.formatToParts(new Date(created*1000)).map(p=>[p.type,p.value]));
   const hour=Number(parts.hour);
-  return ['Sat','Sun'].includes(parts.weekday)||hour<8||hour===12||hour>=(parts.weekday==='Fri'?16:17);
+  return office.holidays.split(',').map(x=>x.trim()).includes(serviceDay(new Date(created*1000)))||['Sat','Sun'].includes(parts.weekday)||hour<office.start||(office.lunch&&hour===12)||hour>=(parts.weekday==='Fri'?office.friday:office.end);
 }
 const dutyClock=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Zurich',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function dutyCovers(shifts,created){
@@ -1845,7 +2138,7 @@ async function pushRequest(device,kind,eventId,identity,urgent=false){
   return fetch(device.endpoint,{method:'POST',redirect:'manual',headers:{TTL:'86400',Urgency:'high','Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',Authorization:'vapid t='+jwt+'.'+sig+', k='+identity.public_key},body:joinBytes(salt,[0,0,16,0,65],server,encrypted)});
 }
 async function deliverPush(env){
-  const db=env.DB;
+  const backing=env.DB,db={prepare:sql=>backing.prepare(sql),batch:items=>backing.batch(items),programHistory:await readSettings(backing)};
   await q(db,'DELETE FROM push_delivery WHERE created<unixepoch()-86400').run();
   const list=(await q(db,'SELECT d.*,p.user_id,p.email,p.p256dh,p.auth FROM push_delivery d JOIN push_devices p USING(endpoint) LEFT JOIN dispatch_alerts a ON a.id=d.alert_id WHERE a.ack_at IS NULL AND lease<=unixepoch() ORDER BY d.id LIMIT 20').all()).results;
   if(!list.length)return;
@@ -1856,7 +2149,7 @@ async function deliverPush(env){
     try{
       const access=await crmAccess(env,item.email,item.user_id);
       if(!access){await q(db,'DELETE FROM push_devices WHERE endpoint=?',item.endpoint).run();continue;}
-      const urgent=item.kind==='assigned'||urgentAlert(item.kind,item.created)||Boolean(item.kind==='faults'&&await q(db,"SELECT 1 FROM dispatch_alerts a JOIN jobs j ON j.id=a.source_id WHERE a.id=? AND j.reported_urgency='Dringend / Pikett'",item.alert_id).first());
+      const urgent=item.kind==='assigned'||urgentAlert(item.kind,item.created,db)||Boolean(item.kind==='faults'&&await q(db,"SELECT 1 FROM dispatch_alerts a JOIN jobs j ON j.id=a.source_id WHERE a.id=? AND j.reported_urgency='Dringend / Pikett'",item.alert_id).first());
       if(item.kind==='assigned'){
         const job=await row(db,'jobs',item.job_id);
         if(!access.tech||!onJobTeam(job,access.tech.id)||job.priority!=='Dringend'){await q(db,'DELETE FROM push_delivery WHERE id=?',item.id).run();continue;}
@@ -2017,6 +2310,10 @@ async function crmRequest(request,env){
     try{
       const access=webhook?{tech:null}:await crmAccess(env,email,user);
       if(!access) return json({error:'Für dieses Konto ist kein CRM-Zugang eingerichtet.'},403);
+      const backing=env.DB;
+      const db={prepare:sql=>backing.prepare(sql),batch:items=>backing.batch(items),programHistory:await readSettings(backing)};
+      env={...env,DB:db};
+      if(url.pathname==='/api/programmeinstellungen')return programSettings(request,env,access,email);
       const previewId=url.searchParams.get('technikvorschau');
       if(previewId){
         if(!access.admin||request.method!=='GET'||url.pathname!=='/api/state')return json({error:'Diese Leseansicht ist der Administration vorbehalten.'},403);
@@ -2067,7 +2364,7 @@ async function crmRequest(request,env){
         const previous=await q(env.DB,"SELECT id FROM documents WHERE kind='Offerte' AND coalesce(machine_order_id,sanremo_unit_id)=? AND machine_order_revision=?",order.id,order.revision).first();
         if(previous)return json({document_id:previous.id});
         const {model,sections,lines}=machineOfferConfig(order.family,JSON.parse(order.payload),orderSchemas[order.family]);
-        lines.push({label:'Installationspauschale',qty:1,price:500});
+        lines.push({label:'Installationspauschale',qty:1,price:prefs(env.DB,'tarife').install});
         return json({draft:{kind:'Offerte',status:'Entwurf',vat:8.1,customer_id:order.customer_id,machine_order_id:order.id,
           machine_order_revision:order.revision,order_snapshot:JSON.stringify({model,sections}),lines}});
       }
@@ -2099,7 +2396,7 @@ async function crmRequest(request,env){
         const times=(await q(env.DB,'SELECT activity,start,end FROM time_entries WHERE job_id=? AND end IS NOT NULL ORDER BY start',job.id).all()).results;
         const paper=JSON.parse(job.paper_report||'{}'), technician=await row(env.DB,'staff',job.staff_id),second=job.second_staff_id?await row(env.DB,'staff',job.second_staff_id):null;
         const doc={...job,invoice_date:job.service_date||undefined,paperText:[technician?.name&&'Techniker: '+[technician.name,second?.name].filter(Boolean).join(' + '),job.immediate?'Notfall: Ja':'Notfall: Nein',...paperSummary(paper)].filter(Boolean).join('\n'),issuerSignature:paper.issuer,timeText:times.map(t=>t.activity+' · '+Math.round((Date.parse(t.end)-Date.parse(t.start))/60000)+' Min.').join(', '),kind:'Arbeitsrapport',contact:customer?.contact,customer_name:customer?.name||'',address:job.address||customerDestination(customer),status:job.review_state,lines:JSON.stringify(await jobTariff(env.DB,job)),vat:810,machineText:machine?[machine.brand,machine.model,machine.serial].join(' · '):'',signature:signature?.image};
-        const result=await documentPdf(doc,company,Uint8Array.from(atob(brandImages.logo),c=>c.charCodeAt(0)));
+        const result=await documentPdf(doc,documentCompany(env.DB,job.created),await documentLogo(env.DB,documentCompany(env.DB,job.created)));
         return new Response(result.bytes,{headers:{'Content-Type':'application/pdf','Cache-Control':'private, no-store'}});
       }
       const portfolioRoute=url.pathname.match(/^\/api\/portfolio-file\/([a-zA-Z0-9-]+)$/);
@@ -2118,18 +2415,19 @@ async function crmRequest(request,env){
           const job=doc.job_id?await row(env.DB,'jobs',doc.job_id):null;
           if(doc.kind!=='Offerte'||!onJobTeam(job,tech.id)) return json({error:'Dokument wurde nicht gefunden.'},404);
         }
-        const logo=Uint8Array.from(atob(brandImages.logo),char=>char.charCodeAt(0));
+        const logo=await documentLogo(env.DB,documentCompany(env.DB,doc.created));
         const qrTest=url.searchParams.get('qr')==='test';
         if(qrTest&&(tech||doc.kind!=='Rechnung'))return json({error:'Nur für Büro-Rechnungen verfügbar.'},400);
         const reminder=url.searchParams.get('mahnung')==='1';
         if(reminder){
-          const entry=!tech&&doc.kind==='Rechnung'&&doc.status==='Offen'&&await q(env.DB,'SELECT available_on FROM invoice_reminders WHERE invoice_id=? AND available_on<=?',doc.id,serviceDay(now())).first();
+          const delay='+'+prefs(env.DB,'finanzen').grace+' days';
+          const entry=!tech&&doc.kind==='Rechnung'&&doc.status==='Offen'&&await q(env.DB,'SELECT date(available_on,?) AS available_on FROM invoice_reminders WHERE invoice_id=? AND date(available_on,?)<=?',delay,doc.id,delay,serviceDay(now())).first();
           const net=JSON.parse(doc.lines).reduce((s,l)=>s+Math.round(l.price*l.qty),0)-(doc.discount_cents||0);
           if(!entry||net<=0)return json({error:'Keine fällige Mahnung zu dieser Rechnung.'},404);
           doc.reminder_date=entry.available_on;
         }
         doc.contact=await documentContact(env.DB,doc);
-        const {bytes,filename}=await documentPdf(doc,company,logo,qrTest&&!reminder);
+        const {bytes,filename}=await documentPdf(doc,documentCompany(env.DB,doc.created),logo,qrTest&&!reminder);
         const disposition=url.searchParams.get('view')==='inline'?'inline':'attachment';
         return new Response(bytes,{headers:{
           'Content-Type':'application/pdf','Content-Disposition':disposition+'; filename="'+filename+'"',
@@ -2214,7 +2512,7 @@ async function crmRequest(request,env){
         assert(/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day).toISOString().startsWith(day),'Datum prüfen.');
         if(input.remove===true){await q(env.DB,'DELETE FROM absences WHERE employee=? AND day=?',owner,day).run();return json({ok:true});}
         const minutes=Math.round(Number(input.hours)*60);
-        assert(['Ferien','Krankheit','Unfall','Militär / Zivildienst','Weiterbildung','Feiertag','Kompensation','Unbezahlter Urlaub','Sonstige Abwesenheit'].includes(input.kind)&&Number.isInteger(minutes)&&minutes>0&&minutes<=510,'Art und Stunden (maximal 8,5) prüfen.');
+        assert(['Ferien','Krankheit','Unfall','Militär / Zivildienst','Weiterbildung','Feiertag','Kompensation','Unbezahlter Urlaub','Sonstige Abwesenheit'].includes(input.kind)&&Number.isInteger(minutes)&&minutes>0&&minutes<=Math.round(prefs(env.DB,'personal',day).weekly*12),'Art und Stunden für diesen Arbeitstag prüfen.');
         if(!input.edit)assert(!await q(env.DB,'SELECT day FROM absences WHERE employee=? AND day=?',owner,day).first(),'Für diesen Tag gibt es bereits eine Abwesenheit. Bitte den Eintrag bearbeiten.');
         await q(env.DB,'INSERT INTO absences(employee,day,kind,minutes) VALUES(?,?,?,?)'+(input.edit?' ON CONFLICT(employee,day) DO UPDATE SET kind=excluded.kind,minutes=excluded.minutes':''),owner,day,input.kind,minutes).run();return json({ok:true});
       }
@@ -2233,6 +2531,7 @@ async function crmRequest(request,env){
       if(section==='parts') return json(await servicePart(env.DB,input,tech));
       if(section==='repair-advice'){
         const job=await jobAccess(env.DB,input.id,tech),description=clean(input.description,1500);
+        assert(prefs(env.DB,'eingang').assistant,'Der Reparaturassistent ist in den Programmeinstellungen deaktiviert.');
         assert(aiReady(env),'Integration ausstehend · KI-Zugang und Modell einrichten.');assert(description,'Störung oder Fehlercode eingeben.');
         const m=await row(env.DB,'machines',job.machine_id);
         assert(m,'Bitte zuerst die Maschine zuordnen.');
@@ -2711,7 +3010,7 @@ function client(swissPostage,addServiceMonths,recommendMachine){
   const editable={duty:'Pikettzeitraum',stock:'Ersatzteil',customers:'Kunde',machines:'Kaffeemaschine',jobs:'Serviceauftrag',staff:'Mitarbeiter',documents:'Dokument',inbox:'E-Mail'};
   let state={customers:[],machines:[],staff:[],inbox:[],jobs:[],documents:[],stock:[],moves:[],parts:[],photos:[],time:[],duty:[]};
   let documentTab=new URLSearchParams(location.search).get('tab')==='Offerte'?'Offerte':'Rechnung',documentStatus=new URLSearchParams(location.search).get('status')==='Entwurf'?'Entwurf':'Alle';
-  let page=['machineOrders','brita','shop','sanremo','faults','review','documents','statistics'].includes(new URLSearchParams(location.search).get('bereich'))?new URLSearchParams(location.search).get('bereich'):'dashboard',filter='',current=null,loading=true,calendarDay='',calendarMode='Alle';
+  let page=['machineOrders','brita','shop','sanremo','faults','review','documents','statistics','settings','calendar','time','subscriptions','aboPrices','vehicle','stock'].includes(new URLSearchParams(location.search).get('bereich'))?new URLSearchParams(location.search).get('bereich'):'dashboard',filter='',current=null,loading=true,calendarDay='',calendarMode='Alle';
   const isTech=()=>state.role==='Technik';
   const lookup=(table,id)=>state[table].find(x=>x.id===id);
   const customerName=id=>lookup('customers',id)?.name||'Kunde zuordnen';
@@ -2926,15 +3225,16 @@ function client(swissPostage,addServiceMonths,recommendMachine){
     if(!address)return null;
     const now=new Date(),today=calendarDate.format(now);
     const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Zurich',hour:'2-digit',minute:'2-digit'}).format(now);
-    const last=job.priority==='Dringend'?today:shiftTimeDay(today,7);
+    const grid=state.program.dispatch.grid;
+    const last=job.priority==='Dringend'?today:shiftTimeDay(today,state.program.dispatch.horizon);
     const scheduled=state.jobs.filter(j=>j.id!==job.id&&j.start&&j.staff_id&&!['Abgesagt','Erledigt'].includes(j.status));
     let best=null;
     for(const tech of state.staff.filter(fieldTechnician)){
       const origin=dispatchOrigin(tech,now);
       if(!sameDispatchPlace(place,dispatchPlace(origin.address))||(state.absences||[]).some(a=>a.employee===tech.email&&a.day===today))continue;
-      const first=Math.max(480,Math.ceil((Number(clock.slice(0,2))*60+Number(clock.slice(3))+15)/15)*15);
+      const first=Math.max(480,Math.ceil((Number(clock.slice(0,2))*60+Number(clock.slice(3))+grid)/grid)*grid);
       const base=Date.parse(today+'T00:00Z');
-      for(let m=first;m+Number(job.duration||60)<=1080;m+=15){
+      for(let m=first;m+Number(job.duration||60)<=1080;m+=grid){
         const end=m+Number(job.duration||60);
         if(scheduled.some(j=>onJobTeam(j,tech.id)&&Date.parse(j.start+'Z')<base+end*60000&&Date.parse(j.start+'Z')+(j.duration+15)*60000>base+m*60000))continue;
         const time=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
@@ -2947,9 +3247,9 @@ function client(swissPostage,addServiceMonths,recommendMachine){
       if(day<today||day>last||!fieldTechnician(tech)||!sameDispatchPlace(place,dispatchPlace(jobAddress(anchor))))continue;
       if((state.absences||[]).some(a=>a.employee===tech.email&&a.day===day))continue;
       const base=Date.parse(day+'T00:00Z'),minutes=v=>(Date.parse(v+'Z')-base)/60000;
-      const start=Math.max(480,Math.ceil((minutes(anchor.start)+Number(anchor.duration||60)+15)/15)*15);
+      const start=Math.max(480,Math.ceil((minutes(anchor.start)+Number(anchor.duration||60)+15)/grid)*grid);
       const length=Number(job.duration)||60;
-      for(let m=start;m+length<=1080;m+=15){
+      for(let m=start;m+length<=1080;m+=grid){
         const time=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
         if(day===today&&time<=clock)continue;
         if(scheduled.some(j=>onJobTeam(j,tech.id)&&minutes(j.start)<m+length+15&&minutes(j.start)+Number(j.duration||60)+15>m))continue;
@@ -3291,7 +3591,7 @@ function client(swissPostage,addServiceMonths,recommendMachine){
     }
     if(documentTab==='Mahnungen'){
       const list=reminders.filter(({invoice:d})=>match([d.customer_name,num(d,'R')])).sort((a,b)=>a.date.localeCompare(b.date));
-      return metrics+tabs+card('Mahnungen zur Prüfung',list.length?table(['Kunde / Rechnung','Fällig am','Mahnung vom','Offener Betrag','Dokument'],list.map(({invoice:d,date})=>'<tr>'+cells([link(d.customer_name,num(d,'R'),'edit:documents:'+d.id),esc(localDate(shiftTimeDay(date,-1))),esc(localDate(date)),esc(money.format((amount(d).total-(d.paid_cents||0))/100)),'<a class="btn secondary" target="_blank" rel="noopener" href="/api/documents/'+encodeURIComponent(d.id)+'/pdf?mahnung=1&amp;view=inline">Mahnung öffnen</a>'])+'</tr>').join('')):empty('documents','Keine überfälligen offenen Rechnungen für diese Auswahl.'));
+      return metrics+tabs+card('Mahnungen zur Prüfung',list.length?table(['Kunde / Rechnung','Fällig am','Mahnung vom','Offener Betrag','Dokument'],list.map(({invoice:d,date})=>'<tr>'+cells([link(d.customer_name,num(d,'R'),'edit:documents:'+d.id),esc(localDate(shiftTimeDay(d.invoice_date,d.payment_days))),esc(localDate(date)),esc(money.format((amount(d).total-(d.paid_cents||0))/100)),'<a class="btn secondary" target="_blank" rel="noopener" href="/api/documents/'+encodeURIComponent(d.id)+'/pdf?mahnung=1&amp;view=inline">Mahnung öffnen</a>'])+'</tr>').join('')):empty('documents','Keine überfälligen offenen Rechnungen für diese Auswahl.'));
     }
     if(documentTab==='Rapporte'){
       const reports=pending.filter(j=>match([j.title,customerName(j.customer_id),lookup('machines',j.machine_id)?.serial]));
@@ -3399,7 +3699,7 @@ function client(swissPostage,addServiceMonths,recommendMachine){
     const family=state.aboCatalog[record.abo_family];
     const options=(family?.variants||[]).map(v=>'<option value="'+esc(v[0])+'"'+(v[0]===record.abo_variant?' selected':'')+'>'+esc(v[0]+' · '+money.format(v[2])+'/Jahr')+'</option>').join('');
     let selected=[];try{selected=JSON.parse(record.abo_addons||'[]');}catch{}
-    return '<h3>Serviceabo – Jahrespreis</h3><p>Netto ohne MWST · Preisliste ab Januar 2025</p><div class="form-grid"><label><span>Maschinenfamilie</span><select name="abo_family"><option value="">Kein Abo erfasst</option>'+Object.entries(state.aboCatalog).map(([key,f])=>'<option value="'+esc(key)+'"'+(key===record.abo_family?' selected':'')+'>'+esc(f.name)+'</option>').join('')+'</select></label><label><span>Abo-Variante</span><select name="abo_variant"><option value="">Auswählen</option>'+options+'</select></label>'+field(['abo_mode','Abo-Art',['Standard','Vollservice']],{abo_mode:record.abo_mode||'Standard'})+'</div><h3>Zubehör-Aufpreise</h3><div id="abo-addons">'+(family?.addons||[]).map(a=>'<label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input style="width:20px;min-height:20px" type="checkbox" name="abo_addon" value="'+esc(a[0])+'"'+(selected.includes(a[0])?' checked':'')+'><span>'+esc(a[0]+' · '+a[1]+' · '+money.format(a[2])+'/Jahr')+'</span></label>').join('')+'</div><p id="abo-calculation" class="document-note"></p>';
+    return '<h3>Serviceabo – Jahrespreis</h3><p>Netto ohne MWST · aktuelle Firmenpreisliste</p><div class="form-grid"><label><span>Maschinenfamilie</span><select name="abo_family"><option value="">Kein Abo erfasst</option>'+Object.entries(state.aboCatalog).map(([key,f])=>'<option value="'+esc(key)+'"'+(key===record.abo_family?' selected':'')+'>'+esc(f.name)+'</option>').join('')+'</select></label><label><span>Abo-Variante</span><select name="abo_variant"><option value="">Auswählen</option>'+options+'</select></label>'+field(['abo_mode','Abo-Art',['Standard','Vollservice']],{abo_mode:record.abo_mode||'Standard'})+'</div><h3>Zubehör-Aufpreise</h3><div id="abo-addons">'+(family?.addons||[]).map(a=>'<label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input style="width:20px;min-height:20px" type="checkbox" name="abo_addon" value="'+esc(a[0])+'"'+(selected.includes(a[0])?' checked':'')+'><span>'+esc(a[0]+' · '+a[1]+' · '+money.format(a[2])+'/Jahr')+'</span></label>').join('')+'</div><p id="abo-calculation" class="document-note"></p>';
   }
   function aboPreview(){
     const family=state.aboCatalog[$('[name="abo_family"]')?.value],variant=family?.variants.find(v=>v[0]===$('[name="abo_variant"]')?.value),area=$('#abo-calculation');
@@ -3630,8 +3930,8 @@ function client(swissPostage,addServiceMonths,recommendMachine){
     const rows=people.filter(p=>!timeEmployee||p===timeEmployee).map(p=>{
       const work=Math.round((state.time||[]).filter(t=>t.employee===p&&t.activity!=='Pause').reduce((n,t)=>n+Math.max(0,Math.min(Date.parse(t.end)||now,endMs)-Math.max(Date.parse(t.start),startMs)),0)/60000);
       const entries=(state.absences||[]).filter(a=>a.employee===p&&a.day>=monday&&a.day<end).sort((a,b)=>a.day.localeCompare(b.day));
-      const credit=entries.reduce((n,a)=>n+(credits(a)?a.minutes:0),0),balance=work+credit-2550;
-      return '<article class="task-item"><strong>'+esc(state.staff.find(s=>s.email===p)?.name||p)+'</strong><p>Soll 42 h 30 min · Arbeit '+duration(work)+'<br>Abwesenheit angerechnet '+duration(credit)+'</p><strong>Wochensaldo '+(balance>0?'+':'')+duration(balance)+'</strong>'+entries.map(a=>'<p>'+esc(localDate(a.day)+' · '+a.kind+' · '+duration(a.minutes))+' '+button('Bearbeiten','absence-edit:'+a.day+'|'+p)+'</p>').join('')+'<p>'+button('Abwesenheit erfassen','absence-new:'+p)+'</p></article>';
+      const credit=entries.reduce((n,a)=>n+(credits(a)?a.minutes:0),0),target=weeklyMinutes(state.program.targets,monday,p),balance=work+credit-target;
+      return '<article class="task-item"><strong>'+esc(state.staff.find(s=>s.email===p)?.name||p)+'</strong><p>Soll '+duration(target)+' · Arbeit '+duration(work)+'<br>Abwesenheit angerechnet '+duration(credit)+'</p><strong>Wochensaldo '+(balance>0?'+':'')+duration(balance)+'</strong>'+entries.map(a=>'<p>'+esc(localDate(a.day)+' · '+a.kind+' · '+duration(a.minutes))+' '+button('Bearbeiten','absence-edit:'+a.day+'|'+p)+'</p>').join('')+'<p>'+button('Abwesenheit erfassen','absence-new:'+p)+'</p></article>';
     });
     return card('Wochenstunden · '+localDate(monday)+' – '+localDate(shiftTimeDay(end,-1)),'<div class="calendar-controls">'+button('Vorige Woche','time-date:'+shiftTimeDay(day,-7))+button('Heute','time-date:'+calendarDate.format(new Date()))+button('Nächste Woche','time-date:'+shiftTimeDay(day,7))+'</div><div class="task-grid">'+rows.join('')+'</div>');
   }
@@ -3689,7 +3989,7 @@ function client(swissPostage,addServiceMonths,recommendMachine){
   function tabletView(){
     return card('Installation auf dem Tablet','<div class="settings-body"><ol><li>CRM im Tablet-Browser öffnen und mit dem freigegebenen ChatGPT-Konto anmelden.</li><li>Auf dem iPad in Safari auf <strong>Teilen</strong> und <strong>Zum Home-Bildschirm</strong> tippen. <strong>Als Web-App öffnen</strong> aktivieren, falls die Option angezeigt wird.</li><li>Auf Android in Chrome das Menü öffnen und <strong>Zum Startbildschirm hinzufügen</strong> oder <strong>App installieren</strong> wählen, je nach Browser.</li></ol><p>Das PKS-Symbol öffnet das CRM direkt. Für Kalender, Rapporte und Fotos ist eine Internetverbindung erforderlich.</p></div>');
   }
-  function reportLines(job){return tariffLines(job,state.parts,state.laborRate);}
+  function reportLines(job){return tariffLines(job,state.parts,effectiveRate(state.program.rates,job.service_date||job.start?.slice(0,10)||job.created.slice(0,10)));}
   function reportDraft(job){
     const input=k=>$('#edit-form [name="'+k+'"]')?.value;
     const day=input('slot_day'),time=input('slot_time');
@@ -3703,7 +4003,7 @@ function client(swissPostage,addServiceMonths,recommendMachine){
     output.innerHTML=lines.map(l=>'<div class="job-cost-row"><span>'+esc(l.label)+'</span><span>'+esc(money.format(l.qty*l.price))+'</span></div>').join('')+'<strong class="job-cost-row job-total"><span>'+(!job.start?'Zwischentotal':'Total')+' exkl. MWST</span><span>'+esc(money.format(total))+'</span></strong>'+(!job.start&&!job.sale_quote?'<p>Einsatzbeginn fehlt. Zeit- und Notfallzuschläge sind noch offen.</p>':'');
   }
   function settings(){
-    return (state.canManageUsers?'<p><a class="btn secondary" href="/api/kundenservice?view=status">Integrationskontrolle öffnen</a></p>':'')+card('Integrationsstatus','<div class="settings-body"><p>KI-E-Mail-Analyse und Reparaturassistent · '+(state.aiConfigured?'Zugang konfiguriert':'Integration ausstehend')+'</p>'+(state.canManageUsers?button('Handbuchauszug hinterlegen','repair-manual'):'')+'<p>Integration ausstehend · produktive QR-Zahlungsdaten und Buchhaltungsabgleich.</p></div>')+(state.canManageUsers?'<p><a class="btn primary" href="/access">Benutzerverwaltung öffnen</a></p>':'')+ '<div class="settings-grid">'+card('Benachrichtigungen','<div class="settings-body"><p>'+ (pushActive?'Auf diesem Gerät aktiviert.':'Auf diesem Gerät noch nicht aktiviert.')+'</p>'+button('Benachrichtigungen verwalten','push-settings')+'</div>')+card('Google-Maps-Adresssuche','<div class="settings-body">'+pill(state.mapsConfigured?'API-Schlüssel gesetzt':'API-Schlüssel fehlt',state.mapsConfigured?'green':'amber')+
+    return (state.company.sharepoint?'<p><a href="'+esc(state.company.sharepoint)+'" rel="noopener noreferrer" target="_blank">Firmendokumente in SharePoint öffnen</a></p>':'')+(state.canManageUsers?'<p><a class="btn primary" href="/api/programmeinstellungen">Programmeinstellungen öffnen</a></p>':'')+(state.canManageUsers?'<p><a class="btn secondary" href="/api/kundenservice?view=status">Integrationskontrolle öffnen</a></p>':'')+card('Integrationsstatus','<div class="settings-body"><p>KI-E-Mail-Analyse und Reparaturassistent · '+(state.aiConfigured?'Zugang konfiguriert':'Integration ausstehend')+'</p>'+(state.canManageUsers?button('Handbuchauszug hinterlegen','repair-manual'):'')+'<p>Integration ausstehend · produktive QR-Zahlungsdaten und Buchhaltungsabgleich.</p></div>')+(state.canManageUsers?'<p><a class="btn primary" href="/access">Benutzerverwaltung öffnen</a></p>':'')+ '<div class="settings-grid">'+card('Benachrichtigungen','<div class="settings-body"><p>'+ (pushActive?'Auf diesem Gerät aktiviert.':'Auf diesem Gerät noch nicht aktiviert.')+'</p>'+button('Benachrichtigungen verwalten','push-settings')+'</div>')+card('Google-Maps-Adresssuche','<div class="settings-body">'+pill(state.mapsConfigured?'API-Schlüssel gesetzt':'API-Schlüssel fehlt',state.mapsConfigured?'green':'amber')+
       '<p>Gespeicherte CRM-Adressen erscheinen beim Tippen. Wenn du im Feld die Google-Suche aktivierst, erhält Google den eingegebenen Suchtext.</p>'+
       sourceLink('Google-Nutzungsbedingungen','https://maps.google.com/help/terms_maps/')+sourceLink('Google-Datenschutz','https://policies.google.com/privacy')+'</div>')+card('Bexio-Kundenimport','<div class="settings-body">'+pill(state.bexio?'API-Zugang gesetzt':'Einrichtung offen',state.bexio?'blue':'amber')+'<p>Aktive Bexio-Kontakte werden anhand ihrer Bexio-ID importiert und bei erneutem Import aktualisiert. Vorhandene CRM-Kontakte ohne Bexio-ID bleiben separat.</p>'+button('Kontakte importieren','bexio-import','primary')+'</div>')+card('Telefonzentrale','<div class="settings-body">'+pill(state.phoneDesk?'Absender eingerichtet':'Absender fehlt',state.phoneDesk?'blue':'amber')+'<p>Jede E-Mail der eingetragenen Telefonzentrale legt direkt einen offenen Störungsauftrag an. Die E-Mail wird im Posteingang angezeigt. Die SMS der Zentrale läuft wie bisher weiter.</p><p>Eine E-Mail von der Info-Adresse wird anhand ihres Inhalts klassifiziert. Unklare Nachrichten können im Eingang manuell in einen Auftrag übernommen werden.</p>'+button('Telefonmeldung testen','demo-phone')+'</div>')+card('Automatischer E-Mail-Eingang','<div class="settings-body"><p>PKS-Info-Adresse · '+esc(state.company.email)+'</p>'+pill(state.mail?'Schlüssel gesetzt':'Einrichtung offen',state.mail?'blue':'amber')+
       '<p>Der E-Mail-Workflow des Anbieters sendet Absender, Betreff, Nachricht und Nachrichten-ID an den CRM-Endpunkt. Das CRM zeigt jede Nachricht im Eingang und legt für erkannte Störungen automatisch einen Auftrag an. Materialbestellungen erscheinen unter Störungen im Bereich Ersatzteil- und Reinigungsmittelversand.</p><code>/api/webhook/mail</code><p>Für die Einrichtung braucht eure IT ein Servicepostfach, einen Mail-Workflow und den geheimen CRM-Eingangsschlüssel. Offertanfragen erscheinen als eigene Kategorie.</p></div>')+
@@ -3787,7 +4087,8 @@ function client(swissPostage,addServiceMonths,recommendMachine){
     return null;
   }
   function quarterSelect(name,value,required){
-    const slots=Array.from({length:96},(_,i)=>String(Math.floor(i/4)).padStart(2,'0')+':'+String(i%4*15).padStart(2,'0'));
+    const step=state.program.dispatch.grid;
+    const slots=Array.from({length:1440/step},(_,i)=>String(Math.floor(i*step/60)).padStart(2,'0')+':'+String(i*step%60).padStart(2,'0'));
     if(value&&!slots.includes(value))slots.unshift(value);
     return '<label><span>Uhrzeit</span><select name="'+name+'"'+(required?' required':'')+'><option value="">Uhrzeit wählen</option>'+slots.map(v=>'<option value="'+esc(v)+'"'+(v===value?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';
   }
@@ -3903,7 +4204,7 @@ function client(swissPostage,addServiceMonths,recommendMachine){
     const tasks=(state.serviceTasks||[]).filter(t=>t.machine_id===m?.id&&(!due||t.service_due===due)&&['open','planned'].includes(t.status));
     const job=tasks.map(t=>lookup('jobs',t.scheduled_job_id)).find(j=>j?.start&&!['Abgesagt','Erledigt'].includes(j.status));
     const known=due&&/^\d{4}-\d{2}-\d{2}$/.test(due)&&Number.isFinite(Date.parse(due));
-    const warning=known&&date>=addServiceMonths(due,-1);
+    const warning=known&&date>=addServiceMonths(due,-state.program.service.lead);
     const [label,tone]=!known?['Kein Servicedatum','gray']:date>due?['Service überfällig','red']:warning?[date===due?'Service heute fällig':'Service bald fällig','amber']:['Service OK','green'];
     return pill(label,tone)+(known?'<small>Fällig am '+esc(localDate(due))+'</small>':'')+(job?'<small>Termin: '+esc(eventDate(job.start))+'</small>':'');
   }
@@ -4084,7 +4385,7 @@ function client(swissPostage,addServiceMonths,recommendMachine){
     }
     if(record.sale_quote){
       const slip=state.documents.find(d=>d.delivery_quote===record.sale_quote);
-      body+=jobSectionPanel('delivery','Maschinenauslieferung','jobs','<p>Installation pauschal CHF 500.– exkl. MWST</p>'+(slip?'Ausgeliefert am '+esc(localDate(slip.delivery_date))+' '+pdfLink(slip.id):!tech?((o)=>preparationControl(o)+(o?.prepared_at?' '+button('Auslieferung bestätigen','sale-deliver:'+record.sale_quote):''))(state.machineOrders.find(o=>o.id===lookup('documents',record.sale_quote)?.machine_order_id)):'Auslieferung wird im Büro bestätigt.'),true);
+      body+=jobSectionPanel('delivery','Maschinenauslieferung','jobs','<p>Installation pauschal '+esc(money.format(record.quotedInstall??500))+' exkl. MWST</p>'+(slip?'Ausgeliefert am '+esc(localDate(slip.delivery_date))+' '+pdfLink(slip.id):!tech?((o)=>preparationControl(o)+(o?.prepared_at?' '+button('Auslieferung bestätigen','sale-deliver:'+record.sale_quote):''))(state.machineOrders.find(o=>o.id===lookup('documents',record.sale_quote)?.machine_order_id)):'Auslieferung wird im Büro bestätigt.'),true);
     }
     if(!record.report_started){
       if(!['Abgesagt','Erledigt'].includes(record.status))extra+=button('Arbeitsrapport eröffnen','report-start:'+id,'primary');
@@ -4136,7 +4437,7 @@ function client(swissPostage,addServiceMonths,recommendMachine){
     body+=jobSectionPanel('photos','Fotos ('+photos.length+')','machines','<div class="photos">'+photos.map(x=>'<a href="/api/photo/'+esc(x.id)+'" target="_blank" rel="noopener"><img src="/api/photo/'+esc(x.id)+'" alt="'+esc(x.caption)+'"><small>'+esc(x.category+' · '+x.caption)+'</small></a>').join('')+'</div>'+
       (!locked?'<div class="form-grid"><label class="wide"><span>Foto aufnehmen oder auswählen</span><input id="photo-file" type="file" accept="image/*" capture="environment"></label>'+field(['photo_category','Fotokategorie',state.photoCategories],{})+'<label><span>Beschreibung</span><input id="photo-caption" placeholder="Was zeigt das Foto?"></label></div><p>'+button('Foto hochladen','upload:'+id)+'</p>':''),false);
     body+=jobSectionPanel('notes','Kundenwünsche und Bemerkungen','inbox',grid(['customer_wishes','general_notes'],locked),reviewFirst&&!!(record.customer_wishes||record.general_notes));
-    body+=jobSectionPanel('cost','Kosten und Zuschläge','duty',(record.sale_quote?'':grid(['immediate','holiday'],locked)+'<p>Stundenansatz · '+esc(money.format(state.laborRate))+'</p>')+'<div id="labor-value"></div>',reviewFirst);
+    body+=jobSectionPanel('cost','Kosten und Zuschläge','duty',(record.sale_quote?'':grid(['immediate','holiday'],locked)+'<p>Stundenansatz · '+esc(money.format(effectiveRate(state.program.rates,record.service_date||record.start?.slice(0,10)||record.created.slice(0,10)).labor))+'</p>')+'<div id="labor-value"></div>',reviewFirst);
     if(!tech&&review){
       body+='<label class="job-review-note"><span>Korrekturhinweis bei Rückgabe</span><input id="review-note"></label>';
       extra+=button('Zurückgeben','review-return:'+id)+button('Rapport freigeben','review-approve:'+id,'primary');
@@ -4298,7 +4599,7 @@ function client(swissPostage,addServiceMonths,recommendMachine){
         '<label>Maschine<select name="machine_id" required><option value="">Maschine auswählen</option>'+choices.map(m=>'<option value="'+esc(m.id)+'"'+(m.id===record.machine_id?' selected':'')+'>'+esc([customerName(m.customer_id),m.brand,m.model,m.serial].join(' · '))+'</option>').join('')+'</select></label><div class="form-grid">'+[['received','Eingelagert am','date',1],['location','Lagerplatz','text',1],['expected','Geplante Rückgabe','date'],['notes','Zustand / Zubehör','textarea']].map(spec=>field(spec,{received:today})).join('')+'</div>';
     }else if(entity==='absence'){
       $('#dialog-title').textContent='Abwesenheit erfassen';$('#dialog-kicker').textContent=record.employee;
-      body='<div class="form-grid">'+(record.existing?'<p>'+esc(localDate(record.day))+'</p>':field(['day','Datum','date',1],record))+field(['kind','Abwesenheit',['Ferien','Krankheit','Unfall','Militär / Zivildienst','Weiterbildung','Feiertag','Kompensation','Unbezahlter Urlaub','Sonstige Abwesenheit'],1],record)+field(['hours','Stunden (ganzer Tag 8,5)','number',1],record)+'</div><p>Pro Tag gilt ein Eintrag. Kompensation und unbezahlter Urlaub geben keine Stundengutschrift.</p>';
+      body='<div class="form-grid">'+(record.existing?'<p>'+esc(localDate(record.day))+'</p>':field(['day','Datum','date',1],record))+field(['kind','Abwesenheit',['Ferien','Krankheit','Unfall','Militär / Zivildienst','Weiterbildung','Feiertag','Kompensation','Unbezahlter Urlaub','Sonstige Abwesenheit'],1],record)+field(['hours','Stunden der Abwesenheit','number',1],record)+'</div><p>Pro Tag gilt ein Eintrag. Kompensation und unbezahlter Urlaub geben keine Stundengutschrift.</p>';
       if(record.existing)extra=button('Eintrag entfernen','absence-remove');
     }else if(entity==='tracking'){
       $('#dialog-title').textContent='Sendungsverfolgung';
@@ -4347,11 +4648,11 @@ function client(swissPostage,addServiceMonths,recommendMachine){
         docsFields.pop();
         docsFields.push(['delivery_address','Lieferadresse','textarea',1],['delivery_date','Lieferdatum','date',1],['delivery_method','Versandart',['Post','Kurier','Persönliche Übergabe','Abholung']]);
       }
-      body='<div class="form-grid">'+docsFields.map(f=>field(f,{...record,delivery_address:record.address||customerDestination(lookup('customers',record.customer_id)),delivery_date:record.delivery_date||calendarDate.format(new Date()),vat:id?record.vat/100:record.vat??8.1})).join('')+'</div><h3>Positionen</h3><div id="line-items">'+(record.lines?(typeof record.lines==='string'?JSON.parse(record.lines).map(x=>({...x,price:x.price/100})):record.lines):[{}]).map(lineRow).join('')+'</div>'+button('Position hinzufügen','add-line','quiet','plus');
+      body='<div class="form-grid">'+docsFields.map(f=>field(f,{...record,delivery_address:record.address||customerDestination(lookup('customers',record.customer_id)),delivery_date:record.delivery_date||calendarDate.format(new Date()),vat:id?record.vat/100:record.vat??state.program.finance.vat})).join('')+'</div><h3>Positionen</h3><div id="line-items">'+(record.lines?(typeof record.lines==='string'?JSON.parse(record.lines).map(x=>({...x,price:x.price/100})):record.lines):[{}]).map(lineRow).join('')+'</div>'+button('Position hinzufügen','add-line','quiet','plus');
       if(record.kind==='Rechnung'&&(!record.status||record.status==='Entwurf'))body='<div id="warranty-check">'+warrantyCheck(record)+'</div>'+body;
       if(delivery){
         body+='<label>Lieferadresse aus Standort übernehmen<select id="cs-delivery-site"><option value="">Standort auswählen</option>'+(state.customerSites||[]).filter(s=>s.customer_id===record.customer_id).map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('')+'</select></label><p id="cs-delivery-note"></p>';
-        body+='<section id="postage"><h3>Porto Schweiz</h3>'+field(['postage_service','Tarif',['PostPac Economy','PostPac Priority','A-Post B5','B-Post B5','A-Post B4','B-Post B4','Eigener Tarif']],record)+field(['postage_weight','Gewicht inkl. Verpackung (g)','number'],record)+field(['postage_manual','Eigener Preis inkl. MWST (CHF)','number'],{postage_manual:record.postage_gross!=null&&['Kurier','Eigener Tarif'].includes(record.postage_service)?record.postage_gross/100:''})+'<p id="postage-preview"></p><small>Standardpaket bis 100 × 60 × 60 cm. Briefe bis 2 cm dick. Für Sonderformate, Rabatte oder andere Ziele den eigenen Tarif wählen.</small></section>';
+        body+='<section id="postage"><h3>Porto Schweiz</h3>'+field(['postage_service','Tarif',['PostPac Economy','PostPac Priority','A-Post B5','B-Post B5','A-Post B4','B-Post B4','Eigener Tarif']],{...record,postage_service:record.postage_service||state.program.warehouse.post})+field(['postage_weight','Gewicht inkl. Verpackung (g)','number'],record)+field(['postage_manual','Eigener Preis inkl. MWST (CHF)','number'],{postage_manual:record.postage_gross!=null&&['Kurier','Eigener Tarif'].includes(record.postage_service)?record.postage_gross/100:''})+'<p id="postage-preview"></p><small>Standardpaket bis 100 × 60 × 60 cm. Briefe bis 2 cm dick. Für Sonderformate, Rabatte oder andere Ziele den eigenen Tarif wählen.</small></section>';
       }
       if(delivery&&(record.dispatch_mail_id)){
         const mail=lookup('inbox',record.dispatch_mail_id);
@@ -4376,7 +4677,7 @@ function client(swissPostage,addServiceMonths,recommendMachine){
       if(record.kind==='Rechnung'){
         body='<h3>Leistung</h3><div class="form-grid">'+field(['service_from','Leistungsdatum oder Beginn','date'],record)+field(['service_until','Bis (bei Leistungszeitraum)','date'],record)+'</div><p>Bei Leistung am Rechnungsdatum können diese Felder leer bleiben.</p>'+body;
         const day=record.invoice_date||calendarDate.format(record.created?new Date(record.created):new Date());
-        body='<h3>Zahlungsbedingungen</h3><div class="form-grid">'+field(['invoice_date','Rechnungsdatum','date',1],{invoice_date:day})+'<label><span>Zahlungsfrist in Tagen (10–30)</span><input name="payment_days" type="number" min="10" max="30" step="1" required value="'+esc(record.payment_days??30)+'"></label></div><p id="invoice-deadline"></p><label id="paid-on-field"><span>Zahlung eingegangen am</span><input type="date" name="paid_on" value="'+esc(record.paid_on||'')+'" max="'+calendarDate.format(new Date())+'"></label>'+body;
+        body='<h3>Zahlungsbedingungen</h3><div class="form-grid">'+field(['invoice_date','Rechnungsdatum','date',1],{invoice_date:day})+'<label><span>Zahlungsfrist in Tagen (10–30)</span><input name="payment_days" type="number" min="10" max="30" step="1" required value="'+esc(record.payment_days??state.program.finance.days)+'"></label></div><p id="invoice-deadline"></p><label id="paid-on-field"><span>Zahlung eingegangen am</span><input type="date" name="paid_on" value="'+esc(record.paid_on||'')+'" max="'+calendarDate.format(new Date())+'"></label>'+body;
       }
       if(record.kind==='Abovertrag'||record.abo_document||record.abo_snapshot){
         body='<div class="form-grid">'+field(['contract_start','Vertragsbeginn','date',record.kind==='Abovertrag'?1:0],record)+'</div><p>12 Monate Laufzeit · automatische Verlängerung · Kündigung mindestens 1 Monat vor Verlängerung · jährliche Vorauszahlung.</p>'+body;
@@ -4933,7 +5234,7 @@ function client(swissPostage,addServiceMonths,recommendMachine){
       if(action==='absence-new'||action==='absence-edit'){
         const [day,employee]=action==='absence-edit'?a.split('|'):[timeDay||calendarDate.format(new Date()),a];
         const entry=action==='absence-edit'&&(state.absences||[]).find(x=>x.day===day&&x.employee===employee);
-        openEditor('absence',null,{day,employee,existing:!!entry,kind:entry?.kind||'Ferien',hours:entry?entry.minutes/60:8.5});return;
+        openEditor('absence',null,{day,employee,existing:!!entry,kind:entry?.kind||'Ferien',hours:entry?entry.minutes/60:Math.round(weeklyMinutes(state.program.targets,day,employee)/5)/60});return;
       }
       if(action==='absence-remove'&&current?.table==='absence'&&confirm('Abwesenheit entfernen?')){
         await api('absence',{employee:current.record.employee,day:current.record.day,remove:true});$('#editor').close();await refresh();return;
@@ -5098,7 +5399,7 @@ function client(swissPostage,addServiceMonths,recommendMachine){
       if(action==='menu') $('#sidebar').classList.toggle('shown');
       if(action==='close') $('#editor').close();
       if(action==='new'){
-        const presets={jobs:{type:b==='service'?'Wartung':'Störung',status:b==='calendar'?'Geplant':'Offen',priority:'Normal',duration:60,minutes:0},documents:{kind:b,status:'Entwurf',vat:8.1},staff:{role:'Technik'}};
+        const presets={jobs:{type:b==='service'?'Wartung':'Störung',status:b==='calendar'?'Geplant':'Offen',priority:'Normal',duration:state.program.dispatch.duration,minutes:0},documents:{kind:b,status:'Entwurf',vat:state.program.finance.vat},stock:{minimum:state.program.warehouse.minimum,location:state.program.warehouse.location},staff:{role:'Technik'}};
         openEditor(a,null,presets[a]||{});
       }
       if(action==='edit') openEditor(a,b);
@@ -5570,6 +5871,8 @@ ${readLinearBarcode.toString()}
 ${scanBarcodeImage.toString()}
 ${decodePartLabel.toString()}
 ${attachPartSearch.toString()}
+${weeklyMinutes.toString()}
+${effectiveRate.toString()}
 ${tariffLines.toString()}
 (${client.toString()})(${swissPostage.toString()},${addServiceMonths.toString()},${recommendMachine.toString()});</script>
 </body></html>`;

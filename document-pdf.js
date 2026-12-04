@@ -69,7 +69,7 @@ async function documentPdf(doc, company, logoBytes, qrTest=false) {
     const size = watermark.scaleToFit(width - 2 * left, height * .64);
     page.drawImage(watermark,{...size,x:(width-size.width)/2,y:(height-size.height)/2,opacity:.085});
     if(first){
-      const w=162;
+      const w=Math.min(162,55*logo.width/logo.height);
       page.drawImage(logo,{x:left,y:height-74,width:w,height:w*logo.height/logo.width});
       [company.name,company.street,company.locality].forEach((v,i)=>text(v,left,height-94-i*12,{size:9,font:i?regular:bold}));
       y=height-132;
@@ -188,10 +188,12 @@ async function documentPdf(doc, company, logoBytes, qrTest=false) {
     if(y<135)header(false);
     y-=26;
   }
-  const closing=delivery?['Freundliche Grüsse',company.name]:doc.kind==='Arbeitsrapport'?['Rapportstatus: '+doc.review_state]:doc.reminder_date?['Bitte überweisen Sie den offenen Betrag.','Falls Ihre Zahlung inzwischen erfolgt ist, danken wir Ihnen.']:doc.kind==='Gutschrift'?['Gutschrift zur oben genannten Rechnung.']:doc.kind==='Rechnung'?['Zahlbar bis '+due+' ('+term+' Tage ab Rechnungsdatum).','Vielen Dank für Ihren Auftrag.']:doc.kind==='Abovertrag'?['Der Jahrespreis wird im Voraus verrechnet.','Die nachfolgenden Servicebedingungen sind Bestandteil dieser Vereinbarung.']:doc.kind==='Offerte'
-    ? ['Wir freuen uns auf Ihren Auftrag.', 'Bei Fragen zu dieser Offerte beraten wir Sie gerne.']
+  const closing=delivery?['Freundliche Grüsse',company.name]:doc.kind==='Arbeitsrapport'?['Rapportstatus: '+doc.review_state]:doc.reminder_date?['Bitte überweisen Sie den offenen Betrag.','Falls Ihre Zahlung inzwischen erfolgt ist, danken wir Ihnen.']:doc.kind==='Gutschrift'?['Gutschrift zur oben genannten Rechnung.']:doc.kind==='Rechnung'?['Zahlbar bis '+due+' ('+term+' Tage ab Rechnungsdatum).',company.invoiceText||'Vielen Dank für Ihren Auftrag.']:doc.kind==='Abovertrag'?['Der Jahrespreis wird im Voraus verrechnet.','Die nachfolgenden Servicebedingungen sind Bestandteil dieser Vereinbarung.']:doc.kind==='Offerte'
+    ? [company.quoteText||'Wir freuen uns auf Ihren Auftrag.', 'Bei Fragen zu dieser Offerte beraten wir Sie gerne.']
     : ['Vielen Dank für Ihren Auftrag und Ihr Vertrauen.', 'Bei Fragen zu dieser Rechnung sind wir gerne für Sie da.'];
+  if(doc.kind==='Rechnung'&&company.iban&&!qrTest)closing.push('IBAN '+company.iban);
   for(const value of closing){
+    if(y<110)header(false);
     for(const v of wrap(value,right-left,10)){text(v,left,y,{size:10,color:muted});y-=15;}
   }
   if(doc.order_snapshot){
@@ -241,6 +243,7 @@ async function documentPdf(doc, company, logoBytes, qrTest=false) {
   const pages=pdf.getPages();
   pages.forEach((pdfPage,i)=>{
     page=pdfPage;
+    if(company.footer)text(company.footer.slice(0,90),left,63,{size:8,color:muted});
     line(left,53,right);
     text(company.name,left,37,{font:bold,color:muted,size:8});
     text([company.email,company.phone,company.vatNumber].filter(Boolean).join('  |  '),left,24,{color:muted,size:8});
