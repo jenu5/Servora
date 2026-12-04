@@ -40,6 +40,52 @@ export function createHostedApp(client, config={}) {
       'TWILIO_ACCOUNT_SID','TWILIO_API_KEY_SECRET','TWILIO_API_KEY_SID','TWILIO_MESSAGING_SERVICE_SID']) {
     if(config[key]) env[key]=config[key];
   }
+  const pilotLogin=clean(config.SERVORA_MFA_PILOT).toLowerCase();
+  const requiresMfa=login=>config.SERVORA_REQUIRE_MFA==='true'||login.toLowerCase()===pilotLogin;
+  const factorProof=raw=>digest('servora/mfa/session/'+raw);
+  const verifiedFactor=db.prepare(`SELECT 1 FROM mfa_sessions s JOIN mfa_accounts a
+    ON a.user_id=s.user_id AND a.recovery=s.factor_id
+    WHERE s.token_hash=? AND s.user_id=? AND s.expires>?`);
+
+  async function challenge(request,user,raw) {
+    const url=new URL(request.url);
+    // Password sessions issued before the pilot must authenticate again before enrollment.
+    if(!raw.startsWith('m1.'))return redirect('/login',cookie('',0));
+    if(!/^[a-f0-9]{64}$/i.test(config.SERVORA_MFA_KEY||'')){
+      return page('Zwei-Faktor-Anmeldung','<p>Die Administration muss den MFA-Schlüssel in Vercel prüfen.</p>',503);
+    }
+    const home=user.role==='Technik'?'/technik':'/buero';
+    const proof=factorProof(raw);
+    if(await verifiedFactor.get(proof,user.member,Math.floor(Date.now()/1000))){
+      return url.pathname==='/zweifaktor'?redirect(user.must_change?'/passwort':home):null;
+    }
+    if(url.pathname!=='/zweifaktor'){
+      return url.pathname.startsWith('/api/')?Response.json({error:'Zwei-Faktor-Anmeldung erforderlich.'},{status:401,headers:{'Cache-Control':'no-store'}}):redirect('/zweifaktor');
+    }
+    url.search='';url.searchParams.set('next',home);
+    const headers=new Headers();
+    for(const name of ['content-type','origin']){
+      if(request.headers.has(name))headers.set(name,request.headers.get(name));
+    }
+    headers.set('oai-authenticated-user-id',user.member);
+    headers.set('oai-authenticated-user-email',user.email);
+    const factorRequest=new Request(url,{method:request.method,headers,
+      ...(request.method==='POST'?{body:await request.arrayBuffer()}:{})});
+    const result=await worker.fetch(factorRequest,{...env,SERVORA_REQUIRE_MFA:'true',SERVORA_MFA_KEY:config.SERVORA_MFA_KEY});
+    // Bind the worker's one-time proof to this password session, including recovery.
+    const factorCookie=result.headers.get('set-cookie');
+    if(factorCookie){
+      const token=/^__Host-servora-mfa=([a-f0-9]{64});/.exec(factorCookie)?.[1];
+      if(!token)throw new Error('Unexpected MFA response');
+      const bound=await db.prepare('UPDATE OR IGNORE mfa_sessions SET token_hash=? WHERE token_hash=? AND user_id=?').run(proof,digest(token),user.member);
+      if(!bound.meta.changes&&!await verifiedFactor.get(proof,user.member,Math.floor(Date.now()/1000)))throw new Error('MFA session unavailable');
+      result.headers.delete('set-cookie');
+    }
+    result.headers.set('Referrer-Policy','same-origin');
+    result.headers.set('Cache-Control','private, no-store');
+    result.headers.set('Content-Security-Policy',"frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+    return result;
+  }
   const selectMember=db.prepare('SELECT * FROM access_requests WHERE lower(email)=?');
   let ready=false;
   async function isReady() {
@@ -119,7 +165,7 @@ export function createHostedApp(client, config={}) {
       try{return await setup(request);}catch(error){if(error instanceof InputError)return page('Einrichtung prüfen','<p>'+esc(error.message)+'</p><a href="/einrichten">Zur Einrichtung</a>',400);throw error;}
     }
     if(!await isReady())return redirect('/einrichten');
-    const raw=(request.headers.get('cookie')||'').match(/(?:^|;\s*)__Host-servora=([a-f0-9]{64})(?:;|$)/)?.[1];
+    const raw=(request.headers.get('cookie')||'').match(/(?:^|;\s*)__Host-servora=((?:m1\.)?[a-f0-9]{64})(?:;|$)/)?.[1];
     const user=raw?await db.prepare(`SELECT p.*,a.role,a.name,a.email FROM servora_sessions s JOIN servora_passwords p ON s.member=p.member JOIN access_requests a ON a.user_id=p.member WHERE s.hash=? AND s.expires>? AND a.status='approved'`).get(digest(raw),Date.now()):null;
     try{
       const controls=['/login','/access','/passwort'];
@@ -135,13 +181,17 @@ export function createHostedApp(client, config={}) {
         if(bucket.attempts>8)return page('Bitte später versuchen','<p>Bitte in 15 Minuten erneut anmelden.</p>',429);
         const u=await selectLogin.get(login);
         if(!matches(pw,u?.password||dummy)||u?.status!=='approved')return page('Anmeldung fehlgeschlagen','<p>Benutzername, Passwort oder Freigabe prüfen.</p><a href="/login">Erneut versuchen</a>',401);
-        await db.prepare('DELETE FROM servora_login_attempts WHERE login=?').run(login);const t=secret();
+        await db.prepare('DELETE FROM servora_login_attempts WHERE login=?').run(login);const t=(requiresMfa(u.username)?'m1.':'')+secret();
         await atomic(async()=>{await db.prepare('DELETE FROM servora_sessions WHERE expires<=? OR hash=?').run(Date.now(),digest(raw||''));const saved=await db.prepare('INSERT INTO servora_sessions SELECT ?,member,? FROM servora_passwords WHERE member=? AND password=?').run(digest(t),Date.now()+28800000,u.member,u.password);check(saved.meta.changes===1,'Bitte erneut anmelden.');});
         return redirect(u.must_change?'/passwort':u.role==='Technik'?'/technik':'/buero',cookie(t,28800));
       }
       if(!user)return path.startsWith('/api/')?Response.json({error:'Anmeldung erforderlich.'},{status:401}):redirect('/login');
       if(path==='/zweifaktor/abmelden'||path==='/logout'){
         await db.prepare('DELETE FROM servora_sessions WHERE hash=?').run(digest(raw));return redirect('/login',cookie('',0));
+      }
+      if(requiresMfa(user.username)){
+        const result=await challenge(request,user,raw);
+        if(result)return result;
       }
       if(path==='/passwort'){
         if(!post)return page('Eigenes Passwort festlegen',form(path,pass('Bisheriges Passwort oder Startpasswort','current','current-password')+pass('Neues Passwort (mindestens 12 Zeichen)','password','new-password')+pass('Neues Passwort wiederholen','confirm','new-password'),'Speichern und neu anmelden'));
