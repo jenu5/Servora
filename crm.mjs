@@ -3159,39 +3159,16 @@ async function finishService(db,job,at){
   ]);
 }
 async function syncMachineServiceTasks(db){
-  // Read the active reminders once, including machines that have none yet.
-  const records = (await q(db, `
-    SELECT m.id, m.customer_id, m.service_due, t.service_due AS active_due,
-           t.status, t.scheduled_job_id
-      FROM machines m
-      LEFT JOIN service_tasks t
-        ON t.machine_id = m.id AND t.status IN ('open','planned')
-  `).all()).results;
-  const machines = new Map();
-  for (const record of records) {
-    let machine = machines.get(record.id);
-    if (!machine) {
-      const due = record.service_due;
-      const valid = /^\d{4}-\d{2}-\d{2}$/.test(due) && !isNaN(Date.parse(due))
-        && new Date(due).toISOString().slice(0,10) === due;
-      machine = {id:record.id, originalDue:due, due:valid ? due : '', hasActive:false, hasStale:false};
-      machines.set(record.id, machine);
-    }
-    if (record.active_due === machine.due) machine.hasActive = true;
-    if (record.status === 'open' && record.scheduled_job_id === null && record.active_due !== machine.due) {
-      machine.hasStale = true;
-    }
-  }
-  for (const machine of machines.values()) {
-    const due = machine.due;
-    if (machine.hasStale) {
-      await q(db,"UPDATE service_tasks SET status='superseded' WHERE machine_id=? AND status='open' AND scheduled_job_id IS NULL AND service_due<>? AND EXISTS(SELECT 1 FROM machines WHERE id=? AND service_due=?)",machine.id,due,machine.id,machine.originalDue).run();
-    }
-    if (!due || machine.hasActive) continue;
-    await q(db,`
-      INSERT OR IGNORE INTO service_tasks(id,source_job_id,customer_id,machine_id,service_date,call_due,service_due,status,scheduled_job_id,created)
-      SELECT ?,NULL,customer_id,id,'',?,service_due,'open',NULL,? FROM machines WHERE id=? AND service_due=?
-    `,id(),addServiceMonths(due,-prefs(db,'service').lead),now(),machine.id,due).run();
+  const machines=await rows(db,'machines');
+  for(const machine of machines){
+    const due=machine.service_due;
+    const valid=/^\d{4}-\d{2}-\d{2}$/.test(due)&&!isNaN(Date.parse(due))&&new Date(due).toISOString().slice(0,10)===due;
+    // Keep planned work visible. Only unplanned reminders are superseded when a due date changes.
+    await q(db,"UPDATE service_tasks SET status='superseded' WHERE machine_id=? AND status='open' AND scheduled_job_id IS NULL AND service_due<>?",machine.id,valid?due:'').run();
+    if(!valid)continue;
+    const active=await q(db,"SELECT id FROM service_tasks WHERE machine_id=? AND service_due=? AND status IN ('open','planned')",machine.id,due).first();
+    if(active)continue;
+    await insert(db,'service_tasks',{id:id(),source_job_id:null,customer_id:machine.customer_id,machine_id:machine.id,service_date:'',call_due:addServiceMonths(due,-prefs(db,'service').lead),service_due:due,status:'open',scheduled_job_id:null,created:now()},true).run();
   }
 }
 async function scheduleService(env,input){
@@ -4435,26 +4412,8 @@ async function getState(env,tech,employee){
   }
   const today=serviceDay(now()),delay='+'+prefs(db,'finanzen').grace+' days';
   for(const d of documents){if(d.sanremo_unit_id)d.machine_order_id=d.sanremo_unit_id;const info=subscriptionInfo(d,today);if(info)d.subscription=info;}
-  const [
-    reminders, caseSteps, warrantyCases, customerTasks, sanremoOrders, machineAdvice,
-    winterStorage, salesOrders, tracking, purchases, portfolioFiles, documentEmails, serviceTasks
-  ] = await Promise.all([
-    csAll(db,"SELECT r.invoice_id,date(r.available_on,?) AS available_on FROM invoice_reminders r JOIN documents d ON d.id=r.invoice_id WHERE d.status='Offen' AND date(r.available_on,?)<=?",delay,delay,today),
-    caseStages(db),
-    csAll(db,'SELECT job_id,status FROM warranty_cases'),
-    csTasks(db,today),
-    csAll(db,'SELECT * FROM sanremo_orders ORDER BY updated DESC'),
-    rows(db,'machine_advice'),
-    csAll(db,'SELECT * FROM winter_storage ORDER BY received DESC,id'),
-    csAll(db,'SELECT * FROM sales_orders ORDER BY updated DESC'),
-    rows(db,'delivery_tracking'),
-    rows(db,'purchase_requests'),
-    csAll(db,'SELECT id,customer_id,machine_id,category,filename,content_type,created,profile_image FROM portfolio_files ORDER BY created DESC'),
-    csAll(db,'SELECT id,document_id,recipient,subject,employee,state,created FROM document_emails'),
-    rows(db,'service_tasks')
-  ]);
-  const machineOrders = salesOrders.map(order => ({...order, payload:JSON.parse(order.payload)}));
-  return {...vehicle,caseSteps,warrantyCases,customerContacts:contacts,customerSiteLinks:siteLinks,customerSites:sites,customerTasks,sanremoOrders,machineAdvice,winterStorage,machineOrders,tracking,purchases,displayName,reminders,portfolioFiles,documentEmails,documentMailConfigured:documentMailReady(env),documentMailSender:clean(env.PKS_MAIL_SENDER,254),serviceTasks,customers,machines,staff,inbox,jobs,documents,stock,moves,parts,photos,duty,time,employee,mapsConfigured:Boolean(env.GOOGLE_PLACES_API_KEY),phoneDesk:phoneDeskSenders(env).size>0,bexio:Boolean(env.BEXIO_API_TOKEN),role:'Disposition',laborRate:prefs(db,'tarife').labor,program,aboCatalog:currentAboCatalog(db),aboTerms,photoCategories,company:business,machineCatalog,calendar:graphReady(env),mail:Boolean(env.PKS_INBOX_SECRET)};
+  const reminders=(await q(db,"SELECT r.invoice_id,date(r.available_on,?) AS available_on FROM invoice_reminders r JOIN documents d ON d.id=r.invoice_id WHERE d.status='Offen' AND date(r.available_on,?)<=?",delay,delay,today).all()).results;
+  return {...vehicle,caseSteps:await caseStages(db),warrantyCases:await csAll(db,'SELECT job_id,status FROM warranty_cases'),customerContacts:contacts,customerSiteLinks:siteLinks,customerSites:sites,customerTasks:await csTasks(db,today),sanremoOrders:(await q(db,'SELECT * FROM sanremo_orders ORDER BY updated DESC').all()).results,machineAdvice:(await q(db,'SELECT * FROM machine_advice').all()).results,winterStorage:(await q(db,'SELECT * FROM winter_storage ORDER BY received DESC,id').all()).results,machineOrders:(await q(db,'SELECT * FROM sales_orders ORDER BY updated DESC').all()).results.map(o=>({...o,payload:JSON.parse(o.payload)})),tracking:await rows(db,'delivery_tracking'),purchases:await rows(db,'purchase_requests'),displayName,reminders,portfolioFiles:(await q(db,'SELECT id,customer_id,machine_id,category,filename,content_type,created,profile_image FROM portfolio_files ORDER BY created DESC').all()).results,documentEmails:(await q(db,'SELECT id,document_id,recipient,subject,employee,state,created FROM document_emails').all()).results,documentMailConfigured:documentMailReady(env),documentMailSender:clean(env.PKS_MAIL_SENDER,254),serviceTasks:await rows(db,'service_tasks'),customers,machines,staff,inbox,jobs,documents,stock,moves,parts,photos,duty,time,employee,mapsConfigured:Boolean(env.GOOGLE_PLACES_API_KEY),phoneDesk:phoneDeskSenders(env).size>0,bexio:Boolean(env.BEXIO_API_TOKEN),role:'Disposition',laborRate:prefs(db,'tarife').labor,program,aboCatalog:currentAboCatalog(db),aboTerms,photoCategories,company:business,machineCatalog,calendar:graphReady(env),mail:Boolean(env.PKS_INBOX_SECRET)};
 }
 async function demo(db,newFault=false){
   const demoCustomer={id:'demo-customer',name:'Café Limmat (Demo)',contact:'Nina Keller',email:example.sender,phone:'044 555 01 20',address:'Beispielstrasse 12, 8001 Zürich',notes:'Fiktiver Testkunde'};
